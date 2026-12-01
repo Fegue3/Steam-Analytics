@@ -4,16 +4,12 @@ Dados organizados automaticamente a partir da branch `data`.
 
 **Amostra:** 500 jogos. **Período observado:** 2026-10-28 a 2026-11-10 (UTC).
 
-## Por onde começar
+## Ficheiros
 
-- [Jogos: última observação de cada fonte e estatísticas do período](jogos.csv)
-- [Resumo diário por jogo](diario.csv)
-- [Histórico por hora e por dia](horario/)
+- [Jogadores e loja por jogo e hora, um ficheiro por dia](horario/)
 - [Fichas dos jogos por dia](metadados_diarios.csv)
 - [Estimativas SteamSpy por dia](steamspy_diario.csv)
-- [Cobertura: erros, respostas sem dados e períodos ausentes](cobertura.csv)
-- [Todas as tentativas de recolha, incluindo repetições](recolhas.csv)
-- [Falhas por jogo, com o motivo registado pelo coletor](falhas.csv)
+- [Origem: commit da branch data e hashes dos brutos](manifest.json)
 - [Dicionário das colunas e regras](../docs/review.md)
 
 Os CSV têm cabeçalhos em português, texto UTF-8, vírgula como separador e ponto decimal. No Excel, usar **Dados → De Texto/CSV**, escolhendo UTF-8 e vírgula se necessário.
@@ -27,7 +23,7 @@ Os CSV têm cabeçalhos em português, texto UTF-8, vírgula como separador e po
 | metadata | 2026-11-10T01:45:27Z | 7000 | 0 | 0 | 0 |
 | steamspy | 2026-11-10T01:45:28Z | 6720 | 280 | 0 | 0 |
 
-Contagens após escolher uma observação por jogo e hora/dia. `recolhas.csv` conserva todas as tentativas.
+Contagens após escolher uma observação por jogo e hora/dia. Todas as tentativas ficam nos brutos da branch `data`.
 O intervalo horário vai da primeira à última hora observada nas fontes horárias; os dias das extremidades podem ser parciais.
 As fontes diárias são verificadas em todos os dias do período observado.
 
@@ -66,7 +62,7 @@ As fontes diárias são verificadas em todos os dias do período observado.
 
 - Um campo vazio significa desconhecido; zero é um valor observado. Jogos gratuitos válidos têm preço 0.00 USD.
 - `Ausente`: não houve registo; `Sem dados`: a API respondeu sem dados; `Erro`: a tentativa falhou.
-- Zeros implausíveis da API e fichas vazias do SteamSpy contam como `Sem dados`; o motivo está em `falhas.csv`.
+- Zeros implausíveis da API e fichas vazias do SteamSpy contam como `Sem dados` (regras em `docs/review.md`).
 - As médias e picos usam apenas respostas válidas, sem interpolação. Jogadores são simultâneos, não utilizadores únicos.
 - Preços da loja usam o contexto US do coletor (USD); SteamSpy é uma fonte separada de estimativas.
 - A última observação de cada fonte pode ter uma data diferente: confirmar as colunas `recolha_*_utc`.

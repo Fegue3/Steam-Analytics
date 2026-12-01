@@ -1,8 +1,8 @@
 # Steam Analytics
 
 **Dados tratados:** os dados brutos da branch `data` estão organizados na pasta
-[`review/README.md`](review/README.md), com um resumo em português, tabelas
-CSV por jogo/hora/dia e relatórios de cobertura e falhas. Ver
+[`review/README.md`](review/README.md), com um resumo em português e só as
+tabelas de que o dataset final precisa (jogo/hora, fichas e SteamSpy). Ver
 [`docs/review.md`](docs/review.md) para os atualizar manualmente. O código e
 os resultados ficam na `main`; a branch `data` conserva os brutos.
 

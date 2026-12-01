@@ -39,14 +39,7 @@ SPY = ["estado_steamspy", "recolha_steamspy_utc", "proprietarios_min_estimados",
        "proprietarios_max_estimados", "ccu_steamspy", "avaliacoes_positivas_steamspy",
        "avaliacoes_negativas_steamspy", "preco_steamspy_centavos_usd",
        "preco_original_steamspy_centavos_usd", "desconto_steamspy_pct"]
-DAILY = ["data_utc", *IDENTITY, "horas_esperadas", "horas_jogadores_ok", "horas_jogadores_erro",
-         "horas_jogadores_sem_dados", "horas_jogadores_ausentes", "jogadores_media",
-         "jogadores_min", "jogadores_pico", "hora_pico_utc", "horas_loja_ok", "preco_min_usd",
-         "preco_max_usd", "desconto_max_pct"]
-QUALITY = ["fonte", "recolha_utc", "fim_recolha_utc", "hora_utc", "run_id", "jogos",
-           "ok", "sem_dados", "erros", "ficheiro", "linha"]
 GAPS = ["fonte", "periodo_utc", "jogos_esperados", "ok", "sem_dados", "erros", "ausentes"]
-FAILURES = ["fonte", "recolha_utc", *IDENTITY, "estado", "http_status", "motivo", "run_id"]
 
 
 def timestamp(value: str) -> str:
@@ -90,7 +83,7 @@ def input_files(raw: Path | None, ref: str, repo: Path | None = None):
 
 def read_data(raw: Path | None, ref: str, games: list[dict], repo: Path | None = None):
     tables = {source: {} for source in SOURCES}
-    quality, failures, hashes, dates = [], [], {}, set()
+    last_collected, hashes, dates = {}, {}, set()
     catalog = {g["appid"]: g for g in games}
     selection_dates = {timestamp(g["selection_date_utc"]) for g in games}
     if len(selection_dates) != 1:
@@ -113,18 +106,14 @@ def read_data(raw: Path | None, ref: str, games: list[dict], repo: Path | None =
                 items = record["games"]
                 if not isinstance(items, list) or not items:
                     raise ValueError("Recolha sem lista de jogos")
-                counts, seen = Counter(), set()
+                timestamp(record["finished_at_utc"])
+                seen = set()
                 slot = hour if source in ("players", "store") else collected[:10]
                 for item in items:
                     appid, status = int(item["appid"]), item["status"]
                     if appid not in catalog or appid in seen or status not in RANK:
                         raise ValueError(f"AppID desconhecido/repetido ou estado inválido: {appid}, {status}")
                     seen.add(appid)
-                    counts[status] += 1
-                    if status != "ok":
-                        failures.append({"fonte": source, "recolha_utc": collected, **identity(catalog[appid]),
-                            "estado": STATES[status], "http_status": item.get("http_status"),
-                            "motivo": item.get("error"), "run_id": str(record.get("run_id", ""))})
                     if source == "players" and status == "ok":
                         if type(item.get("players")) is not int or item["players"] < 0:
                             raise ValueError(f"Número de jogadores inválido: {appid}")
@@ -134,21 +123,17 @@ def read_data(raw: Path | None, ref: str, games: list[dict], repo: Path | None =
                     # Uma tentativa falhada (ou um 0 da API) não apaga uma resposta válida do mesmo período.
                     if old is None or preference(entry) >= preference(old):
                         tables[source][key] = entry
-                quality.append(dict(zip(QUALITY, [source, collected, timestamp(record["finished_at_utc"]),
-                    hour, str(record.get("run_id", "")), len(items), counts["ok"], counts["no_data"],
-                    counts["error"], filename, line_number])))
+                last_collected[source] = max(last_collected.get(source, collected), collected)
                 dates.add(collected[:10])
             except (ValueError, KeyError, TypeError, AttributeError) as exc:
                 raise ValueError(f"{filename}:{line_number}: {exc}") from exc
         hashes[filename] = digest.hexdigest()
-    if not quality:
+    if not last_collected:
         raise ValueError("Não foram encontradas recolhas JSONL")
-    for source, entry, reason in implausible(tables):
+    # Os brutos não são alterados: o motivo de cada caso fica nas regras de docs/review.md.
+    for _, entry, _ in implausible(tables):
         entry["status"] = "no_data"
-        failures.append({"fonte": source, "recolha_utc": entry["collected_at_utc"],
-            **identity(catalog[int(entry["appid"])]), "estado": STATES["no_data"],
-            "http_status": None, "motivo": reason, "run_id": entry["run_id"]})
-    return tables, quality, failures, hashes, sorted(dates)
+    return tables, last_collected, hashes, sorted(dates)
 
 
 def preference(entry: dict) -> tuple:
@@ -251,13 +236,6 @@ def write_csv(path: Path, columns: list[str], rows) -> int:
         return count
 
 
-def latest_by_game(table: dict) -> dict:
-    latest = {}
-    for (_, appid), entry in sorted(table.items()):
-        latest[appid] = entry
-    return latest
-
-
 def hours_between(first: str, last: str) -> list[str]:
     now = datetime.fromisoformat(first.replace("Z", "+00:00"))
     end = datetime.fromisoformat(last.replace("Z", "+00:00"))
@@ -268,85 +246,43 @@ def hours_between(first: str, last: str) -> list[str]:
     return hours
 
 
-def render(root: Path, games: list[dict], tables: dict, quality: list[dict], failures: list[dict], dates: list[str]):
+def render(root: Path, games: list[dict], tables: dict, last_collected: dict, dates: list[str]):
     rows_written = {}
     slots = sorted({slot for source in ("players", "store") for slot, _ in tables[source]})
     hours = hours_between(slots[0], slots[-1]) if slots else []
     days = [d[:10] for d in hours_between(dates[0] + "T00:00:00Z", dates[-1] + "T00:00:00Z")
             if d[11:13] == "00"]
-    daily, gaps = [], []
-    player_history = defaultdict(list)
+    gaps = []
     by_day = defaultdict(list)
     for hour in hours:
         by_day[hour[:10]].append(hour)
     for day in days:
-        day_hours = by_day[day]
-        hourly_rows = []
-        for game in games:
-            appid = game["appid"]
-            players, prices, discounts, player_counts, store_counts = [], [], [], Counter(), Counter()
-            for hour in day_hours:
-                player = tables["players"].get((hour, appid))
-                store = tables["store"].get((hour, appid))
-                player_counts[state(player)] += 1
-                store_counts[state(store)] += 1
-                if player and player["status"] == "ok":
-                    players.append((player["players"], hour))
-                    player_history[appid].append(player["players"])
-                store_row = store_values(store)
-                if store_row["preco_usd"] != "":
-                    prices.append(float(store_row["preco_usd"]))
-                if store_row["desconto_pct"] is not None:
-                    discounts.append(store_row["desconto_pct"])
-                hourly_rows.append({"hora_utc": hour, **identity(game), **player_values(player), **store_row})
-            peak = max(players, key=lambda pair: pair[0]) if players else (None, None)
-            daily.append(dict(zip(DAILY, [day, *identity(game).values(), len(day_hours),
-                player_counts["OK"], player_counts["Erro"], player_counts["Sem dados"], player_counts["Ausente"],
-                round(sum(p[0] for p in players) / len(players), 2) if players else None,
-                min((p[0] for p in players), default=None), *peak, store_counts["OK"],
-                f"{min(prices):.2f}" if prices else None, f"{max(prices):.2f}" if prices else None,
-                max(discounts, default=None)])))
-        if day_hours:
+        hourly_rows = [{"hora_utc": hour, **identity(game),
+                        **player_values(tables["players"].get((hour, game["appid"]))),
+                        **store_values(tables["store"].get((hour, game["appid"])))}
+                       for game in games for hour in by_day[day]]
+        if hourly_rows:
             filename = f"horario/{day}.csv"
             rows_written[filename] = write_csv(root / filename, ["hora_utc", *IDENTITY, *PLAYER, *STORE],
                                                sorted(hourly_rows, key=lambda r: (r["hora_utc"], r["appid"])))
+    # A cobertura só alimenta o resumo do README; recalcula-se sempre a partir dos brutos.
     for source in SOURCES:
         for period in hours if source in ("players", "store") else days:
             counts = Counter(state(tables[source].get((period, g["appid"]))) for g in games)
             gaps.append(dict(zip(GAPS, [source, period, len(games), counts["OK"], counts["Sem dados"],
                                         counts["Erro"], counts["Ausente"]])))
-    latest = {source: latest_by_game(tables[source]) for source in SOURCES}
-    overview = []
-    stats_columns = ["horas_jogadores_ok", "horas_esperadas", "jogadores_media", "jogadores_min", "jogadores_pico"]
-    for game in games:
-        appid = game["appid"]
-        history = player_history[appid]
-        overview.append({**identity(game), **player_values(latest["players"].get(appid)),
-            **store_values(latest["store"].get(appid)), **dict(zip(stats_columns, [len(history), len(hours),
-            round(sum(history) / len(history), 2) if history else None,
-            min(history, default=None), max(history, default=None)]))})
-    rows_written["jogos.csv"] = write_csv(root / "jogos.csv", [*IDENTITY, *PLAYER, *STORE, *stats_columns], overview)
-    rows_written["diario.csv"] = write_csv(root / "diario.csv", DAILY, daily)
     for source, filename, columns, formatter in [("metadata", "metadados_diarios.csv", META, metadata_values),
                                                 ("steamspy", "steamspy_diario.csv", SPY, spy_values)]:
         rows_written[filename] = write_csv(root / filename, ["data_utc", *IDENTITY, *columns],
             ({"data_utc": day, **identity(game), **formatter(tables[source].get((day, game["appid"])))}
              for day in days for game in games))
-    rows_written["recolhas.csv"] = write_csv(root / "recolhas.csv", QUALITY,
-        sorted(quality, key=lambda r: (r["recolha_utc"], r["fonte"], r["ficheiro"], r["linha"])))
-    rows_written["cobertura.csv"] = write_csv(root / "cobertura.csv", GAPS, gaps)
-    rows_written["falhas.csv"] = write_csv(root / "falhas.csv", FAILURES,
-        sorted(failures, key=lambda r: (r["recolha_utc"], r["fonte"], r["appid"])))
     report = ["# Revisão dos dados Steam", "", "Dados organizados automaticamente a partir da branch `data`.", "",
               f"**Amostra:** {len(games)} jogos. **Período observado:** {dates[0]} a {dates[-1]} (UTC).", "",
-              "## Por onde começar", "",
-              "- [Jogos: última observação de cada fonte e estatísticas do período](jogos.csv)",
-              "- [Resumo diário por jogo](diario.csv)", "- [Histórico por hora e por dia](horario/)",
+              "## Ficheiros", "",
+              "- [Jogadores e loja por jogo e hora, um ficheiro por dia](horario/)",
               "- [Fichas dos jogos por dia](metadados_diarios.csv)",
               "- [Estimativas SteamSpy por dia](steamspy_diario.csv)",
-              "- [Cobertura: erros, respostas sem dados e períodos ausentes](cobertura.csv)",
-              "- [Todas as tentativas de recolha, incluindo repetições](recolhas.csv)",
-              "- [Falhas por jogo, com o motivo registado pelo coletor](falhas.csv)",
+              "- [Origem: commit da branch data e hashes dos brutos](manifest.json)",
               "- [Dicionário das colunas e regras](../docs/review.md)", "",
               "Os CSV têm cabeçalhos em português, texto UTF-8, vírgula como separador e ponto decimal. "
               "No Excel, usar **Dados → De Texto/CSV**, escolhendo UTF-8 e vírgula se necessário.", "",
@@ -355,9 +291,9 @@ def render(root: Path, games: list[dict], tables: dict, quality: list[dict], fai
     for source in SOURCES:
         source_gaps = [g for g in gaps if g["fonte"] == source]
         totals = {key: sum(g[key] for g in source_gaps) for key in ("ok", "sem_dados", "erros", "ausentes")}
-        collected = max((q["recolha_utc"] for q in quality if q["fonte"] == source), default="Sem recolhas")
+        collected = last_collected.get(source, "Sem recolhas")
         report.append(f"| {source} | {collected} | {totals['ok']} | {totals['sem_dados']} | {totals['erros']} | {totals['ausentes']} |")
-    report += ["", "Contagens após escolher uma observação por jogo e hora/dia. `recolhas.csv` conserva todas as tentativas.",
+    report += ["", "Contagens após escolher uma observação por jogo e hora/dia. Todas as tentativas ficam nos brutos da branch `data`.",
         "O intervalo horário vai da primeira à última hora observada nas fontes horárias; os dias das extremidades podem ser parciais.",
         "As fontes diárias são verificadas em todos os dias do período observado.", "",
         "**Datas de recolha não são a data de hoje:** este relatório mostra o último snapshot disponível. "
@@ -368,7 +304,7 @@ def render(root: Path, games: list[dict], tables: dict, quality: list[dict], fai
                    "|---|---|---:|"]
         report += [f"| {g['fonte']} | {g['periodo_utc']} | {g['ausentes']} |" for g in missing[:20]]
         if len(missing) > 20:
-            report += ["", f"Mais {len(missing) - 20} períodos com lacunas em `cobertura.csv`."]
+            report += ["", f"Mais {len(missing) - 20} períodos com lacunas."]
         report.append("")
     if slots:
         # Hora com mais respostas válidas (a mais recente em empate): uma falha parcial
@@ -388,7 +324,7 @@ def render(root: Path, games: list[dict], tables: dict, quality: list[dict], fai
     report += ["", "## Como interpretar", "",
         "- Um campo vazio significa desconhecido; zero é um valor observado. Jogos gratuitos válidos têm preço 0.00 USD.",
         "- `Ausente`: não houve registo; `Sem dados`: a API respondeu sem dados; `Erro`: a tentativa falhou.",
-        "- Zeros implausíveis da API e fichas vazias do SteamSpy contam como `Sem dados`; o motivo está em `falhas.csv`.",
+        "- Zeros implausíveis da API e fichas vazias do SteamSpy contam como `Sem dados` (regras em `docs/review.md`).",
         "- As médias e picos usam apenas respostas válidas, sem interpolação. Jogadores são simultâneos, não utilizadores únicos.",
         "- Preços da loja usam o contexto US do coletor (USD); SteamSpy é uma fonte separada de estimativas.",
         "- A última observação de cada fonte pode ter uma data diferente: confirmar as colunas `recolha_*_utc`.", ""]
@@ -412,12 +348,12 @@ def build(games_path: Path, out: Path, raw: Path | None = None, ref: str = "orig
     source_commit = None if raw else subprocess.check_output(
         ["git", "-C", str(repo or Path.cwd()), "rev-parse", "--verify", f"{ref}^{{commit}}"], text=True).strip()
     # Resolve uma única vez: mesmo que outra execução faça fetch, o snapshot é consistente.
-    tables, quality, failures, hashes, dates = read_data(raw, source_commit or ref, games, repo)
+    tables, last_collected, hashes, dates = read_data(raw, source_commit or ref, games, repo)
     out = out.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".review-build-", dir=out.parent) as tmp:
         stage = Path(tmp)
-        rows = render(stage, games, tables, quality, failures, dates)
+        rows = render(stage, games, tables, last_collected, dates)
         manifest = {"schema_version": 1, "source_commit": source_commit,
                     "games_sha256": content_hash(games_path),
                     "builder_sha256": content_hash(Path(__file__)),
@@ -442,7 +378,8 @@ def build(games_path: Path, out: Path, raw: Path | None = None, ref: str = "orig
                 os.replace(sibling, target)
             finally:
                 sibling.unlink(missing_ok=True)
-        for old in (out / "horario").glob("*.csv"):
+        # Remove CSV que deixaram de ser gerados (dias fora do snapshot ou tabelas antigas).
+        for old in [*out.glob("*.csv"), *(out / "horario").glob("*.csv")]:
             if old.relative_to(out) not in expected:
                 old.unlink()
     return manifest

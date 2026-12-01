@@ -15,15 +15,16 @@ português, usar **Dados → De Texto/CSV**, selecionando vírgula e UTF-8.
 
 | Ficheiro | Uma linha representa |
 |---|---|
-| `jogos.csv` | Um jogo: última observação de jogadores/loja e estatísticas do período |
-| `diario.csv` | Um jogo num dia: média, mínimo, pico, preços e cobertura |
 | `horario/AAAA-MM-DD.csv` | Um jogo numa hora, juntando jogadores e loja |
 | `metadados_diarios.csv` | Ficha de um jogo num dia |
 | `steamspy_diario.csv` | Estimativas de um jogo num dia |
-| `cobertura.csv` | Cobertura de uma fonte numa hora ou dia |
-| `recolhas.csv` | Uma tentativa completa de um coletor, incluindo repetições |
-| `falhas.csv` | Uma resposta sem dados ou com erro, por jogo e tentativa |
 | `manifest.json` | Commit de origem, hashes dos inputs/código e contagens dos CSV |
+
+São só os ficheiros de que o dataset final precisa
+([`src/build_dataset.py`](../src/build_dataset.py)). Resumos por jogo ou por
+dia calculam-se com `groupby` sobre o dataset final. As tentativas de recolha,
+as falhas e os logs ficam no data lake, a branch `data`; o `manifest.json`
+liga estes ficheiros ao commit exato dessa branch.
 
 Os ficheiros horários são separados por dia para evitar um CSV enorme. O
 GitHub pode limitar a pré-visualização dos CSV grandes; descarregar o ficheiro
@@ -35,8 +36,8 @@ para consultar todas as linhas.
   outra hora. Para cada jogo/fonte/hora (ou dia nas fontes diárias), ganha
   `ok`, depois `no_data`, depois `error`; entre estados iguais ganha a
   tentativa mais recente. Assim um retry falhado não apaga uma resposta válida.
-- As tentativas originais continuam em `recolhas.csv` e as falhas em
-  `falhas.csv`. As tabelas organizadas mostram o resultado escolhido.
+- As tentativas originais continuam nos brutos da branch `data`. As tabelas
+  organizadas mostram o resultado escolhido.
 - Um vazio significa desconhecido. `0` é um valor válido, salvo
   as duas exceções abaixo. `Ausente` significa
   que não existe registo; `Sem dados` é uma resposta da API sem dados
@@ -51,24 +52,21 @@ para consultar todas as linhas.
 - **SteamSpy sem informação:** 0 avaliações positivas, 0 negativas e um
   mínimo de 0 proprietários é a resposta do SteamSpy para jogos que não
   conhece; a ficha desse dia passa a `Sem dados`.
-- Ambos os casos ficam em `falhas.csv` com o motivo. Os brutos e as contagens
-  por tentativa de `recolhas.csv` mantêm o estado original do coletor.
+- Os brutos mantêm o estado original do coletor; a correção é feita só nas
+  tabelas de `review/`, e os casos contam-se com `estado_* == "Sem dados"`.
 - Jogos gratuitos com resposta válida têm preço `0.00`. Outros preços em
   falta continuam vazios. A loja usa o contexto **US** do coletor atual:
   preços em **USD**, convertidos de cêntimos. SteamSpy mantém os seus preços
   em centavos USD, em colunas separadas, sem os misturar com a loja.
-- As médias usam só horas válidas; o pico é o maior número de jogadores
-  simultâneos observado (em empate, a primeira hora). Não são jogadores
-  únicos, vendas nem utilizadores diários.
+- Jogadores são simultâneos, não jogadores únicos, vendas nem utilizadores
+  diários.
 - O intervalo horário esperado é inclusivo da primeira à última hora
   observada nas fontes horárias. Dias nas extremidades podem ser parciais.
   Dentro desse intervalo, até horas totalmente ausentes ganham linhas.
   Para as fontes diárias, esperam-se todos os dias entre a primeira e a última
   recolha de qualquer fonte. Não se inventam horas antes/depois do snapshot.
-- `jogos.csv` mostra a observação da hora mais recente **de cada jogo/fonte**;
-  verificar os timestamps e estados antes de comparar jogos. O ranking no
-  relatório usa uma única hora comum: a que tem mais respostas válidas de
-  jogadores e, em empate, a mais recente.
+- O ranking no `review/README.md` usa uma única hora comum: a que tem mais
+  respostas válidas de jogadores e, em empate, a mais recente.
 - As estimativas de proprietários SteamSpy são intervalos, não vendas
   exatas. `ccu_steamspy` conserva a métrica do SteamSpy e não substitui a
   recolha de jogadores atuais da Steam.
@@ -76,7 +74,7 @@ para consultar todas as linhas.
   de linha para facilitar a leitura em tabelas. Os brutos mantêm o original.
 - Dados inválidos, AppIDs desconhecidos/repetidos numa tentativa ou uma
   seleção diferente da lista congelada fazem a transformação falhar antes
-  de publicar resultados. Uma fonte ausente aparece na cobertura.
+  de publicar resultados. Uma fonte ausente aparece no resumo do README.
 
 ## Dicionário das colunas
 
@@ -87,12 +85,8 @@ para consultar todas as linhas.
 | `recolha_*_utc` | Momento real da tentativa selecionada; fontes podem diferir |
 | `estado_*` | `OK`, `Sem dados`, `Erro` ou `Ausente` |
 | `jogadores` | Jogadores simultâneos observados pela Steam |
-| `jogadores_media`, `jogadores_min`, `jogadores_pico` | Estatísticas das respostas horárias válidas |
-| `hora_pico_utc` | Primeira hora com o pico do dia |
-| `horas_esperadas`, `horas_*` | Denominador e cobertura; faltas nunca contam como zero jogadores |
 | `preco_usd`, `preco_original_usd` | Preço atual/base da loja em dólares americanos |
-| `preco_min_usd`, `preco_max_usd` | Extremos diários dos preços conhecidos da loja |
-| `desconto_pct`, `desconto_max_pct`, `fim_desconto_utc` | Desconto, máximo diário e fim declarado pela loja |
+| `desconto_pct`, `fim_desconto_utc` | Desconto e fim declarado pela loja |
 | `gratuito` | `Sim`/`Não` quando conhecido, vazio quando desconhecido |
 | `avaliacoes_total`, `avaliacoes_positivas_pct`, `avaliacao_loja` | Resumo da loja: quantidade, percentagem e rótulo original |
 | `nome_na_loja`, `editora`, `produtora`, `lancamento`, `descricao` | Ficha da loja; texto original, sem tradução automática |
@@ -104,9 +98,6 @@ para consultar todas as linhas.
 | `idiomas`, `idiomas_audio_completo` | Quantidade de línguas suportadas e com áudio completo |
 | `proprietarios_*_estimados` | Limites inferior e superior do intervalo SteamSpy |
 | `*_steamspy`, `*_steamspy_*` | Métricas exclusivas SteamSpy; preços em centavos USD |
-| `fonte`, `run_id`, `ficheiro`, `linha` | Rastreabilidade da tentativa até ao JSONL original |
-| `jogos`, `jogos_esperados`, `ok`, `sem_dados`, `erros`, `ausentes` | Contagens observadas ou esperadas de registos por jogo |
-| `http_status`, `motivo` | Código HTTP e erro original, quando o coletor os registou |
 
 ## Atualizar localmente
 
