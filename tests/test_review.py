@@ -56,20 +56,12 @@ class ReviewTest(unittest.TestCase):
         self.record("players", "2026-10-28T12:17:00Z", [{"appid": 1, "status": "ok", "players": 20},
             {"appid": 2, "status": "error", "error": "HTTP 503", "http_status": 503}])
         self.generate()
-        daily = self.rows("diario.csv")
-        self.assertEqual(daily[0]["horas_esperadas"], "3")
-        self.assertEqual(daily[0]["horas_jogadores_ausentes"], "1")
-        self.assertEqual(daily[0]["jogadores_media"], "10.0")
-        self.assertEqual(daily[0]["jogadores_min"], "0")
-        self.assertEqual(daily[0]["jogadores_pico"], "20")
-        self.assertEqual(daily[1]["jogadores_media"], "")
         hourly = self.rows("horario/2026-10-28.csv")
         self.assertEqual([r["estado_jogadores"] for r in hourly],
                          ["OK", "Sem dados", "Ausente", "Ausente", "OK", "Erro"])
         self.assertEqual(hourly[0]["jogadores"], "0")
         self.assertEqual(hourly[1]["jogadores"], "")
-        self.assertEqual(self.rows("falhas.csv")[-1]["motivo"], "HTTP 503")
-        self.assertEqual(self.rows("falhas.csv")[-1]["http_status"], "503")
+        self.assertEqual(hourly[5]["jogadores"], "")
 
     def test_retry_preserves_success_but_latest_success_wins(self):
         self.record("players", "2026-10-28T10:10:00Z", [{"appid": 1, "status": "ok", "players": 4}])
@@ -77,12 +69,11 @@ class ReviewTest(unittest.TestCase):
         self.record("players", "2026-10-28T10:30:00Z", [{"appid": 1, "status": "error", "error": "timeout"}])
         self.record("players", "2026-10-28T11:10:00Z", [{"appid": 1, "status": "no_data"}])
         self.generate()
-        self.assertEqual(self.rows("horario/2026-10-28.csv")[0]["jogadores"], "8")
-        self.assertEqual(self.rows("diario.csv")[0]["horas_jogadores_ok"], "1")
-        self.assertEqual(len(self.rows("recolhas.csv")), 4)
-        # Não transportar a observação válida da hora anterior para a última hora.
-        self.assertEqual(self.rows("jogos.csv")[0]["estado_jogadores"], "Sem dados")
-        self.assertEqual(self.rows("jogos.csv")[0]["jogadores"], "")
+        hourly = self.rows("horario/2026-10-28.csv")
+        self.assertEqual(hourly[0]["jogadores"], "8")
+        # Não transportar a observação válida da hora anterior para a hora seguinte.
+        last = [r for r in hourly if r["appid"] == "1" and r["hora_utc"] == "2026-10-28T11:00:00Z"][0]
+        self.assertEqual((last["estado_jogadores"], last["jogadores"]), ("Sem dados", ""))
 
     def test_prices_free_unknown_and_separate_source_times(self):
         self.record("players", "2026-10-28T10:17:00Z", [{"appid": 1, "status": "ok", "players": 3}])
@@ -97,10 +88,8 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(hourly[3]["preco_usd"], "")
         self.assertEqual(hourly[4]["preco_usd"], "14.99")
         self.assertEqual(hourly[2]["jogadores"], "")
-        self.assertEqual(self.rows("diario.csv")[0]["preco_min_usd"], "0.00")
-        overview = self.rows("jogos.csv")[0]
-        self.assertEqual(overview["recolha_jogadores_utc"], "2026-10-28T10:17:00Z")
-        self.assertEqual(overview["recolha_loja_utc"], "2026-10-28T12:17:00Z")
+        self.assertEqual(hourly[0]["recolha_jogadores_utc"], "2026-10-28T10:17:00Z")
+        self.assertEqual(hourly[4]["recolha_loja_utc"], "2026-10-28T12:17:00Z")
 
     def test_daily_metadata_steamspy_and_whole_missing_day(self):
         self.record("metadata", "2026-10-28T05:40:00Z", [{"appid": 1, "status": "ok",
@@ -121,9 +110,10 @@ class ReviewTest(unittest.TestCase):
         spy = self.rows("steamspy_diario.csv")[0]
         self.assertEqual(spy["proprietarios_max_estimados"], "2000000")
         self.assertEqual(spy["preco_steamspy_centavos_usd"], "1999")
-        gaps = [r for r in self.rows("cobertura.csv") if r["periodo_utc"] == "2026-10-29"]
-        self.assertEqual(len(gaps), 2)
-        self.assertTrue(all(r["ausentes"] == "2" for r in gaps))
+        # Um dia inteiro sem recolha continua a ter linhas, marcadas como Ausente.
+        self.assertEqual([r["estado_metadados"] for r in rows[2:4]], ["Ausente", "Ausente"])
+        spy_day = [r for r in self.rows("steamspy_diario.csv") if r["data_utc"] == "2026-10-29"]
+        self.assertEqual([r["estado_steamspy"] for r in spy_day], ["Ausente", "Ausente"])
 
     def test_failure_does_not_replace_existing_results(self):
         path = self.record("players", "2026-10-28T10:17:00Z", [{"appid": 1, "status": "ok", "players": 7}])
@@ -158,14 +148,18 @@ class ReviewTest(unittest.TestCase):
             self.generate()
 
     def test_deterministic_utf8_and_stale_partition_removal(self):
+        # Tabelas antigas que deixaram de ser geradas são removidas.
+        self.out.mkdir(parents=True)
+        (self.out / "jogos.csv").write_text("antigo\n", encoding="utf-8")
         first = self.record("players", "2026-10-28T10:17:00Z", [{"appid": 1, "status": "ok", "players": 3}])
         self.record("players", "2026-10-29T10:17:00Z", [{"appid": 1, "status": "ok", "players": 4}])
         self.generate()
         before = self.snapshot()
         self.generate()
         self.assertEqual(before, self.snapshot())
-        self.assertEqual(self.rows("jogos.csv")[0]["jogo"], "Jogo, ação | teste")
-        self.assertTrue((self.out / "jogos.csv").read_bytes().startswith(b"\xef\xbb\xbf"))
+        self.assertFalse((self.out / "jogos.csv").exists())
+        self.assertEqual(self.rows("horario/2026-10-28.csv")[0]["jogo"], "Jogo, ação | teste")
+        self.assertTrue((self.out / "horario/2026-10-28.csv").read_bytes().startswith(b"\xef\xbb\xbf"))
         first.unlink()
         self.generate()
         self.assertFalse((self.out / "horario/2026-10-28.csv").exists())
@@ -204,7 +198,7 @@ class ReviewTest(unittest.TestCase):
     def test_rebuild_preserves_unchanged_files_and_updates_changed_data(self):
         self.record("players", "2026-10-28T10:17:00Z", [{"appid": 1, "status": "ok", "players": 3}])
         self.generate()
-        target = self.out / "jogos.csv"
+        target = self.out / "horario/2026-10-28.csv"
         old_time = 946684800
         os.utime(target, (old_time, old_time))
         self.generate()
@@ -212,7 +206,8 @@ class ReviewTest(unittest.TestCase):
         self.record("players", "2026-10-28T11:17:00Z", [{"appid": 1, "status": "ok", "players": 8}])
         self.generate()
         self.assertNotEqual(target.stat().st_mtime, old_time)
-        self.assertEqual(self.rows("jogos.csv")[0]["jogadores"], "8")
+        updated = [r for r in self.rows("horario/2026-10-28.csv") if r["hora_utc"] == "2026-10-28T11:00:00Z"]
+        self.assertEqual(updated[0]["jogadores"], "8")
 
     def test_false_zero_is_no_data_and_traceable(self):
         for hour, players in [(10, 900), (11, 0), (12, 950), (13, 0)]:
@@ -226,14 +221,6 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual([r["estado_jogadores"] for r in big], ["OK", "Sem dados"] * 2)
         # Num jogo pequeno o zero é plausível.
         self.assertEqual([r["jogadores"] for r in hourly if r["appid"] == "2"], ["60", "0"] * 2)
-        daily = self.rows("diario.csv")[0]
-        self.assertEqual((daily["jogadores_min"], daily["jogadores_media"]), ("900", "925.0"))
-        self.assertEqual(daily["horas_jogadores_sem_dados"], "2")
-        failures = self.rows("falhas.csv")
-        self.assertEqual(len(failures), 2)
-        self.assertIn("Zero implausível", failures[0]["motivo"])
-        self.assertEqual(failures[0]["run_id"], "123")
-        self.assertEqual(self.rows("recolhas.csv")[1]["ok"], "2")
         self.assertIn("recente (2026-10-28T12:00:00Z)", (self.out / "README.md").read_text(encoding="utf-8"))
 
     def test_consecutive_zeros_are_kept(self):
@@ -242,7 +229,6 @@ class ReviewTest(unittest.TestCase):
         self.generate()
         values = [r["jogadores"] for r in self.rows("horario/2026-10-28.csv") if r["appid"] == "1"]
         self.assertEqual(values, ["900", "0", "0", "0"])
-        self.assertEqual(self.rows("falhas.csv"), [])
 
     def test_zero_retry_does_not_replace_positive_reading(self):
         self.record("players", "2026-10-28T10:10:00Z", [{"appid": 1, "status": "ok", "players": 900}])
@@ -258,7 +244,6 @@ class ReviewTest(unittest.TestCase):
         rows = self.rows("steamspy_diario.csv")
         self.assertEqual([r["estado_steamspy"] for r in rows], ["Sem dados", "OK"])
         self.assertEqual([r["proprietarios_max_estimados"] for r in rows], ["", "20000"])
-        self.assertIn("SteamSpy sem informação", self.rows("falhas.csv")[0]["motivo"])
 
     def test_empty_input_and_cli_failure_return_nonzero(self):
         with self.assertRaisesRegex(ValueError, "Não foram encontradas"):
