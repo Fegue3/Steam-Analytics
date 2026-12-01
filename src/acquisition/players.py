@@ -5,8 +5,8 @@ import argparse
 from datetime import datetime
 from pathlib import Path
 
-from src.api import STEAM_PLAYERS_URL, SteamPlayersClient
-from src.collect_common import (append_jsonl, close_collection_logging, collected_this_hour,
+from src.acquisition.api import STEAM_PLAYERS_URL, SteamPlayersClient
+from src.acquisition.common import (append_jsonl, close_collection_logging, collected_this_hour,
                                 collection_record, day_path, load_games,
                                 setup_collection_logging, utc_now)
 

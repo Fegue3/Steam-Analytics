@@ -4,8 +4,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from src.api import STEAM_ITEMS_URL, SteamStoreClient
-from src.collect_common import (append_jsonl, close_collection_logging, collected_this_hour,
+from src.acquisition.api import STEAM_ITEMS_URL, SteamStoreClient
+from src.acquisition.common import (append_jsonl, close_collection_logging, collected_this_hour,
                                 collection_record, day_path, load_games,
                                 setup_collection_logging, utc_now)
 

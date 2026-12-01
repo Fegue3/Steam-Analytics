@@ -9,13 +9,13 @@ Pipeline (~1,5 min sem cache):
   2. Pool        - candidatos com CCU de ontem (SteamSpy) >= --pool-min-ccu.
   3. Detalhes    - Steam IStoreBrowseService/GetItems, 200 jogos por pedido: etiquetas com
                    peso, funcionalidades, editora, preço, tipo (jogo/software), nome atual.
-  4. Classificar - uma categoria principal por jogo (ver src/classify.py).
+  4. Classificar - uma categoria principal por jogo (ver src/acquisition/classification.py).
   5. Medir       - Steam GetNumberOfCurrentPlayers para todos os elegíveis (em paralelo),
                    a mesma fonte da recolha horária. Jogos sem resposta ficam de fora.
   6. Escolher    - TOP N por jogadores atuais em cada categoria; validar e gravar.
 
 Executar na raiz do repositório:
-  python3 -m src.select_games
+  python3 -m src.acquisition.selection
 """
 from __future__ import annotations
 
@@ -28,10 +28,10 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.api import SteamPlayersClient, SteamSpyClient, SteamStoreClient
-from src.classify import BAD_NAME, classify, int_val, non_game_reason
+from src.acquisition.api import SteamPlayersClient, SteamSpyClient, SteamStoreClient
+from src.acquisition.classification import BAD_NAME, classify, int_val, non_game_reason
 
-ROOT = Path(__file__).resolve().parents[1]  # raiz do repositório
+ROOT = Path(__file__).resolve().parents[2]  # raiz do repositório
 LOGGER = logging.getLogger("steam_selection")
 GAMES_HEADER = ["appid", "name", "category", "selection_date_utc"]
 

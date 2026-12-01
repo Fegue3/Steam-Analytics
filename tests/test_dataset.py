@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.build_dataset import build_dataset, main, top_tags
-from src.data import load_dataset
+from src.processing.dataset import build_dataset, main, top_tags
+from src.processing.dataset import load_dataset
 
 HOURLY = ["hora_utc", "appid", "jogo", "categoria", "jogadores", "estado_jogadores",
           "recolha_jogadores_utc", "preco_usd", "preco_original_usd", "desconto_pct",
@@ -34,7 +34,7 @@ class DatasetTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.review = self.root / "review"
+        self.clean = self.root / "clean"
         rows = []
         for appid, values in PLAYERS.items():
             for hour, players in enumerate(values):
@@ -52,9 +52,9 @@ class DatasetTest(unittest.TestCase):
                     "avaliacao_loja": "Very Positive", "estado_loja": "OK",
                 })
         for day in ("2026-10-31", "2026-11-01"):
-            write(self.review / "horario" / f"{day}.csv", HOURLY,
+            write(self.clean / "horario" / f"{day}.csv", HOURLY,
                   [r for r in rows if r["hora_utc"].startswith(day)])
-        write(self.review / "metadados_diarios.csv", META, [
+        write(self.clean / "metadados_diarios.csv", META, [
             {"data_utc": "2026-11-01", "appid": 1, "estado_metadados": "OK", "editora": "E1",
              "produtora": "P1", "lancamento": "2020-10-31",
              "etiquetas_com_peso": "Indie (900); Roguelike (500); Action (20); Pixel (3)",
@@ -65,7 +65,7 @@ class DatasetTest(unittest.TestCase):
              "windows": "Sim", "mac": "Não", "linux": "Não", "steam_deck": "Desconhecido",
              "idiomas": 1},
         ])
-        write(self.review / "steamspy_diario.csv", SPY, [
+        write(self.clean / "steamspy_diario.csv", SPY, [
             {"data_utc": "2026-11-01", "appid": 1, "estado_steamspy": "OK",
              "proprietarios_min_estimados": 100000, "proprietarios_max_estimados": 200000},
             {"data_utc": "2026-11-01", "appid": 2, "estado_steamspy": "Sem dados",
@@ -73,7 +73,7 @@ class DatasetTest(unittest.TestCase):
         ])
 
     def test_grid_and_time_features(self):
-        df = build_dataset(self.review)
+        df = build_dataset(self.clean)
         self.assertEqual(len(df), 12)
         first = df.iloc[0]
         self.assertEqual(first["dia_semana"], "Sábado")  # 31/10/2026
@@ -81,7 +81,7 @@ class DatasetTest(unittest.TestCase):
         self.assertEqual(first["hora_dia_utc"], 20)
 
     def test_interpolates_only_short_gaps(self):
-        df = build_dataset(self.review).set_index(["appid", "hora_utc"])
+        df = build_dataset(self.clean).set_index(["appid", "hora_utc"])
         self.assertEqual(df.loc[(1, "2026-10-31T22:00:00Z"), "jogadores_tratado"], 300)
         self.assertTrue(df.loc[(1, "2026-10-31T22:00:00Z"), "jogadores_interpolado"])
         long_gap = df.loc[2, "jogadores_tratado"]
@@ -90,7 +90,7 @@ class DatasetTest(unittest.TestCase):
         self.assertTrue(pd.isna(df.loc[(1, "2026-10-31T22:00:00Z"), "jogadores"]))
 
     def test_normalised_and_derived_columns(self):
-        df = build_dataset(self.review)
+        df = build_dataset(self.clean)
         game = df[df["appid"] == 1]
         self.assertAlmostEqual(game["jogadores_rel_media"].mean(), 1.0, places=3)
         self.assertAlmostEqual(game["jogadores_z"].mean(), 0.0, places=3)
@@ -100,7 +100,7 @@ class DatasetTest(unittest.TestCase):
         self.assertFalse(df[df["appid"] == 2]["em_desconto"].any())
 
     def test_game_features(self):
-        df = build_dataset(self.review).groupby("appid").first()
+        df = build_dataset(self.clean).groupby("appid").first()
         self.assertEqual(df.loc[1, "etiquetas_top"], "Indie; Roguelike; Action")
         self.assertEqual(df.loc[1, "n_plataformas"], 2)
         self.assertAlmostEqual(df.loc[1, "idade_anos"], 6.0, places=1)
@@ -114,7 +114,7 @@ class DatasetTest(unittest.TestCase):
 
     def test_load_dataset_types(self):
         out = self.root / "processed" / "steam_dataset.csv"
-        main(["--review", str(self.review), "--out", str(out)])
+        main(["--clean", str(self.clean), "--out", str(out)])
         df = load_dataset(out)
         self.assertEqual(len(df), 12)
         self.assertEqual(str(df["hora_utc"].dt.tz), "UTC")

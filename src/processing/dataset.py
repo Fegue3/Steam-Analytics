@@ -1,12 +1,17 @@
-"""Gera o dataset final de análise a partir das tabelas limpas em review/.
+"""Passo 2 do processamento: transformação dos dados limpos no dataset final.
 
-Uma linha por jogo e por hora UTC. Junta os jogadores e a loja (horário) com
-a ficha do jogo e as estimativas SteamSpy (diárias), trata os valores em falta
-e cria variáveis novas para a análise. Não faz pedidos às APIs.
+Lê as tabelas limpas em data/clean/ (passo 1, cleaning.py) e gera uma linha por
+jogo e por hora UTC. Junta os jogadores e a loja (horário) com a ficha do jogo e
+as estimativas SteamSpy (diárias), trata os valores em falta e cria variáveis
+novas para a análise. Não faz pedidos às APIs.
 
 Uso (na raiz do repositório):
-    python -m src.build_dataset
-    python -m src.build_dataset --review review --out data/processed/steam_dataset.csv
+    python -m src.processing.dataset
+    python -m src.processing.dataset --clean data/clean --out data/processed/steam_dataset.csv
+
+Carregar o resultado (notebook, app):
+    from src.processing.dataset import load_dataset
+    df = load_dataset()
 """
 from __future__ import annotations
 
@@ -17,8 +22,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-DEFAULT_REVIEW = Path("review")
+DEFAULT_CLEAN = Path("data/clean")
 DEFAULT_OUT = Path("data/processed/steam_dataset.csv")
+# Caminho absoluto: load_dataset() funciona a partir de qualquer pasta (notebook, app).
+DATASET_PATH = Path(__file__).resolve().parents[2] / DEFAULT_OUT
 
 # Lacunas de jogadores até este número de horas seguidas são interpoladas.
 MAX_INTERP_HOURS = 2
@@ -52,10 +59,10 @@ def read(path: Path) -> pd.DataFrame:
     return pd.read_csv(path, encoding="utf-8-sig")
 
 
-def read_hourly(review: Path) -> pd.DataFrame:
-    files = sorted((review / "horario").glob("*.csv"))
+def read_hourly(clean: Path) -> pd.DataFrame:
+    files = sorted((clean / "horario").glob("*.csv"))
     if not files:
-        raise FileNotFoundError(f"Sem ficheiros horários em {review / 'horario'}")
+        raise FileNotFoundError(f"Sem ficheiros horários em {clean / 'horario'}")
     return pd.concat([read(f) for f in files], ignore_index=True)
 
 
@@ -73,8 +80,8 @@ def top_tags(weighted: str | float, n: int = TOP_TAGS) -> str | float:
     return "; ".join(name for name in names[:n] if name)
 
 
-def game_features(review: Path, start: pd.Timestamp) -> pd.DataFrame:
-    meta = latest_ok(read(review / "metadados_diarios.csv"), "estado_metadados")
+def game_features(clean: Path, start: pd.Timestamp) -> pd.DataFrame:
+    meta = latest_ok(read(clean / "metadados_diarios.csv"), "estado_metadados")
     released = pd.to_datetime(meta["lancamento"], errors="coerce")
     platforms = meta[["windows", "mac", "linux"]].replace(YES)
     features = pd.DataFrame({
@@ -88,7 +95,7 @@ def game_features(review: Path, start: pd.Timestamp) -> pd.DataFrame:
         "n_plataformas": platforms.sum(axis=1).astype("Int64"),
         "steam_deck": meta["steam_deck"],
     })
-    spy = latest_ok(read(review / "steamspy_diario.csv"), "estado_steamspy")
+    spy = latest_ok(read(clean / "steamspy_diario.csv"), "estado_steamspy")
     spy = spy.assign(proprietarios_estimados=(spy["proprietarios_min_estimados"]
                                               + spy["proprietarios_max_estimados"]) / 2)
     return features.merge(spy[["appid", "proprietarios_estimados"]], on="appid", how="left")
@@ -108,8 +115,8 @@ def interpolate_players(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def build_dataset(review: Path = DEFAULT_REVIEW) -> pd.DataFrame:
-    df = read_hourly(review)
+def build_dataset(clean: Path = DEFAULT_CLEAN) -> pd.DataFrame:
+    df = read_hourly(clean)
     df["hora_utc"] = pd.to_datetime(df["hora_utc"], utc=True)
     df = df.sort_values(["appid", "hora_utc"], ignore_index=True)
     expected = df["appid"].nunique() * df["hora_utc"].nunique()
@@ -145,7 +152,7 @@ def build_dataset(review: Path = DEFAULT_REVIEW) -> pd.DataFrame:
 
     # Ficha do jogo e SteamSpy
     start = df["hora_utc"].min()
-    df = df.merge(game_features(review, start), on="appid", how="left", validate="many_to_one")
+    df = df.merge(game_features(clean, start), on="appid", how="left", validate="many_to_one")
 
     df["hora_utc"] = df["hora_utc"].dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     return df[COLUMNS]
@@ -162,13 +169,69 @@ def summary(df: pd.DataFrame) -> str:
     return "\n".join(lines)
 
 
+# Carregamento do dataset final (exigido pelo enunciado).
+
+CATEGORIES = ["Competitivos", "AAA", "Independentes", "Estratégia e simulação",
+              "Sobrevivência e cooperação"]
+REVIEW_SCORES = ["Overwhelmingly Negative", "Very Negative", "Negative", "Mostly Negative",
+                 "Mixed", "Mostly Positive", "Positive", "Very Positive",
+                 "Overwhelmingly Positive"]
+
+DTYPES = {
+    "appid": "int64",
+    "hora_dia_utc": "int8",
+    "jogadores": "Int64",
+    "jogadores_tratado": "Int64",
+    "avaliacoes_total": "Int64",
+    "novas_avaliacoes_1h": "Int64",
+    "n_idiomas": "Int64",
+    "n_plataformas": "Int64",
+    "fim_de_semana": "boolean",
+    "jogadores_interpolado": "boolean",
+    "em_desconto": "boolean",
+    "gratuito": "boolean",
+    "jogo": "string",
+    "editora": "string",
+    "produtora": "string",
+    "etiquetas_top": "string",
+    "estado_jogadores": "category",
+    "estado_loja": "category",
+    "steam_deck": "category",
+}
+ORDERED = {
+    "categoria": CATEGORIES,
+    "dia_semana": DAYS_PT,
+    "popularidade": POPULARITY,
+    "avaliacao_loja": REVIEW_SCORES,
+}
+
+
+def load_dataset(path: str | Path = DATASET_PATH) -> pd.DataFrame:
+    """Lê o CSV final com os tipos certos.
+
+    - `hora_utc`: datetime com fuso UTC; `data_utc` e `lancamento`: datetime (dia).
+    - Inteiros com falta usam `Int64` e booleanos com falta usam `boolean` (pd.NA).
+    - `categoria`, `dia_semana`, `popularidade` e `avaliacao_loja` são categorias ordenadas.
+    """
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(f"{path} não existe. Gerar com: python -m src.processing.dataset")
+    df = pd.read_csv(path, dtype=DTYPES, encoding="utf-8")
+    df["hora_utc"] = pd.to_datetime(df["hora_utc"], utc=True)
+    df["data_utc"] = pd.to_datetime(df["data_utc"])
+    df["lancamento"] = pd.to_datetime(df["lancamento"])
+    for column, order in ORDERED.items():
+        df[column] = pd.Categorical(df[column], categories=order, ordered=True)
+    return df
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--review", type=Path, default=DEFAULT_REVIEW)
+    parser.add_argument("--clean", type=Path, default=DEFAULT_CLEAN)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args(argv)
-    df = build_dataset(args.review)
+    df = build_dataset(args.clean)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(args.out, index=False, encoding="utf-8", lineterminator="\n")
     print(summary(df))

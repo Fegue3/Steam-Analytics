@@ -68,8 +68,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python -m src.collect_players --out store
-      - run: python -m src.collect_store --out store
+      - run: python -m src.acquisition.players --out store
+      - run: python -m src.acquisition.store --out store
         if: always()
       - name: Commit e push para o branch data
         if: always()

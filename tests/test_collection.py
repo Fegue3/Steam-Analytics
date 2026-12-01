@@ -5,10 +5,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from src.api import SteamPlayersClient, SteamStoreClient
-from src.collect_common import (append_jsonl, collected_this_hour, collection_record, day_path,
+from src.acquisition.api import SteamPlayersClient, SteamStoreClient
+from src.acquisition.common import (append_jsonl, collected_this_hour, collection_record, day_path,
                                 load_games)
-from src.collect_daily import MAX_CONSECUTIVE_ERRORS, collect, collect_source
+from src.acquisition.daily import MAX_CONSECUTIVE_ERRORS, collect, collect_source
 
 
 class CollectionApiTest(unittest.TestCase):
@@ -33,7 +33,7 @@ class CollectionApiTest(unittest.TestCase):
             client = SteamPlayersClient(Path(tmp), cache_hours=0, max_retries=3)
             response = MagicMock(status_code=503)
             with patch.object(client.session, "get", return_value=response), \
-                    patch("src.api.time.sleep"):
+                    patch("src.acquisition.api.time.sleep"):
                 result = client.fetch_players(10)
             self.assertEqual(result[1], "error")
             self.assertEqual(result[2], 503)
@@ -128,9 +128,9 @@ class CollectionUtilityTest(unittest.TestCase):
     def test_daily_steamspy_failure_is_recorded_as_errors(self):
         games = [{"appid": 1, "selection_date_utc": "2026-10-18T18:52:31+00:00"}]
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("src.collect_daily.collect_metadata", return_value={"n_ok": 1, "n_error": 0}), \
-                    patch("src.collect_daily.collect_steamspy", side_effect=RuntimeError("spy")), \
-                    patch("src.collect_daily.append_jsonl"):
+            with patch("src.acquisition.daily.collect_metadata", return_value={"n_ok": 1, "n_error": 0}), \
+                    patch("src.acquisition.daily.collect_steamspy", side_effect=RuntimeError("spy")), \
+                    patch("src.acquisition.daily.append_jsonl"):
                 metadata, steamspy = collect(games, Path(tmp))
             self.assertEqual(metadata["n_ok"], 1)
             self.assertEqual(steamspy["n_error"], 1)
@@ -140,8 +140,8 @@ class CollectionUtilityTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             append_jsonl(day_path(Path(tmp), "steamspy"), {"n_ok": 1, "n_error": 0})
             append_jsonl(day_path(Path(tmp), "metadata"), {"n_ok": 1, "n_error": 0})
-            with patch("src.collect_daily.collect_metadata") as metadata_call, \
-                    patch("src.collect_daily.collect_steamspy") as steamspy_call:
+            with patch("src.acquisition.daily.collect_metadata") as metadata_call, \
+                    patch("src.acquisition.daily.collect_steamspy") as steamspy_call:
                 _, steamspy = collect(games, Path(tmp))
             metadata_call.assert_not_called()
             steamspy_call.assert_not_called()
@@ -152,12 +152,12 @@ class CollectionUtilityTest(unittest.TestCase):
         ok = {"n_ok": 1, "n_error": 0}
         with tempfile.TemporaryDirectory() as tmp:
             append_jsonl(day_path(Path(tmp), "steamspy"), {"n_ok": 0, "n_error": 1})
-            with patch("src.collect_daily.collect_metadata", return_value=ok), \
-                    patch("src.collect_daily.collect_steamspy", return_value=ok) as steamspy_call:
+            with patch("src.acquisition.daily.collect_metadata", return_value=ok), \
+                    patch("src.acquisition.daily.collect_steamspy", return_value=ok) as steamspy_call:
                 collect(games, Path(tmp))
             steamspy_call.assert_called_once()
-            with patch("src.collect_daily.collect_metadata", return_value=ok), \
-                    patch("src.collect_daily.collect_steamspy", return_value=ok) as steamspy_call:
+            with patch("src.acquisition.daily.collect_metadata", return_value=ok), \
+                    patch("src.acquisition.daily.collect_steamspy", return_value=ok) as steamspy_call:
                 collect(games, Path(tmp), force=True)
             steamspy_call.assert_called_once()
 
