@@ -29,7 +29,7 @@ lake do projeto, que nunca é alterada à mão.
 
 ## Instalação
 
-Python 3.10+ com `requests`, `pandas` e `numpy`. Nenhuma API precisa de chave e
+Python 3.10+ com `requests`, `pandas` e `numpy` (e `matplotlib` e `seaborn` para os notebooks). Nenhuma API precisa de chave e
 não é preciso instalar o projeto. Todos os comandos correm **na raiz do
 repositório**.
 
@@ -77,6 +77,15 @@ df = load_dataset()
 
 Regras de limpeza, valores em falta e dicionário das colunas:
 [`docs/processing.md`](docs/processing.md).
+
+## 3. Análise (notebooks)
+
+O notebook final da entrega é [`steam_analytics.ipynb`](steam_analytics.ipynb), na raiz. Os notebooks de
+trabalho de cada secção estão em [`notebooks/`](notebooks/) e passam para o final no fim:
+
+- [`notebooks/eda.ipynb`](notebooks/eda.ipynb): análise exploratória (estrutura da aula 7).
+
+Abrem-se com o Jupyter ou o VS Code a partir da raiz do repositório.
 
 ## Contribuições
 
