@@ -6,11 +6,11 @@ from collections import defaultdict
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from src.classify import (
+from src.acquisition.classification import (
     classify, genre_match, is_aaa, is_indie, non_game_reason, parse_owners, top_tags,
 )
-from src.select_games import add_batch, discovery_tasks, top_by_players, validate
-from src.api import SteamPlayersClient, SteamSpyClient, SteamStoreClient
+from src.acquisition.selection import add_batch, discovery_tasks, top_by_players, validate
+from src.acquisition.api import SteamPlayersClient, SteamSpyClient, SteamStoreClient
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = json.loads((ROOT / "config/categories.json").read_text(encoding="utf-8"))
@@ -186,7 +186,7 @@ class ClientTest(unittest.TestCase):
 
 class EndToEndTest(unittest.TestCase):
     def test_offline_selection(self):
-        from src import select_games as mod
+        from src.acquisition import selection as mod
 
         def batch(prefix, tags, publisher="Small Studio", genre="Action", n=4):
             return {str(prefix + i): {**game(f"Jogo {prefix + i}", tags, publisher, genre, ccu=1000 - i),

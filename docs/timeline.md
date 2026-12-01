@@ -54,7 +54,7 @@ Disparo da recolha pelo cron-job.org e correção da recolha diária. Recolha fi
 
 **Responsável:** Hugo · **Commits:** `8e2e1e3`, `5ad986c`, `982ef32`, `0783097` (PR #2, 19/11/2026) · **Horas:** 3
 
-Transformação dos dados brutos em tabelas limpas na pasta `review/`.
+Transformação dos dados brutos em tabelas limpas na pasta `review/` (hoje `data/clean/`, passo 1 do processamento).
 
 ## 8. Dataset final de análise
 

@@ -10,7 +10,7 @@ Dados organizados automaticamente a partir da branch `data`.
 - [Fichas dos jogos por dia](metadados_diarios.csv)
 - [Estimativas SteamSpy por dia](steamspy_diario.csv)
 - [Origem: commit da branch data e hashes dos brutos](manifest.json)
-- [Dicionário das colunas e regras](../docs/review.md)
+- [Dicionário das colunas e regras](../../docs/processing.md)
 
 Os CSV têm cabeçalhos em português, texto UTF-8, vírgula como separador e ponto decimal. No Excel, usar **Dados → De Texto/CSV**, escolhendo UTF-8 e vírgula se necessário.
 
@@ -62,7 +62,7 @@ As fontes diárias são verificadas em todos os dias do período observado.
 
 - Um campo vazio significa desconhecido; zero é um valor observado. Jogos gratuitos válidos têm preço 0.00 USD.
 - `Ausente`: não houve registo; `Sem dados`: a API respondeu sem dados; `Erro`: a tentativa falhou.
-- Zeros implausíveis da API e fichas vazias do SteamSpy contam como `Sem dados` (regras em `docs/review.md`).
+- Zeros implausíveis da API e fichas vazias do SteamSpy contam como `Sem dados` (regras em `docs/processing.md`).
 - As médias e picos usam apenas respostas válidas, sem interpolação. Jogadores são simultâneos, não utilizadores únicos.
 - Preços da loja usam o contexto US do coletor (USD); SteamSpy é uma fonte separada de estimativas.
 - A última observação de cada fonte pode ter uma data diferente: confirmar as colunas `recolha_*_utc`.

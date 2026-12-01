@@ -9,18 +9,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.build_review import build, main
+from src.processing.cleaning import build, main
 
 SELECTION = "2026-10-18T18:52:31+00:00"
 
 
-class ReviewTest(unittest.TestCase):
+class CleaningTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.raw = self.root / "raw"
-        self.out = self.root / "review"
+        self.out = self.root / "clean"
         self.games = self.root / "games.csv"
         with self.games.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream)
@@ -175,7 +175,7 @@ class ReviewTest(unittest.TestCase):
         git("add", "raw")
         git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "fixture")
         # Código e dados podem estar em checkouts separados, como no Action.
-        script = Path(__file__).resolve().parents[1] / "src/build_review.py"
+        script = Path(__file__).resolve().parents[1] / "src/processing/cleaning.py"
         subprocess.run([sys.executable, str(script), "--games", str(self.games), "--out", str(self.out),
                         "--repo", str(self.root), "--ref", "HEAD"], check=True, capture_output=True)
         after = self.snapshot()

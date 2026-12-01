@@ -203,7 +203,7 @@ class SteamStoreClient:
         return self._tag_names
 
     def to_game(self, item: dict, details: bool = False) -> dict:
-        """Converte um item da loja para o formato usado em src/classify.py.
+        """Converte um item da loja para o formato usado em src/acquisition/classification.py.
 
         Com `details`, junta a ficha do jogo (descrição, lançamento, plataformas, línguas).
         """

@@ -1,6 +1,13 @@
-"""Transforma um snapshot da branch data em tabelas e um relatório legível.
+"""Passo 1 do processamento: limpeza dos dados brutos da branch data.
 
+Lê os JSONL de um snapshot da branch data (o data lake) e gera em data/clean/
+uma observação por jogo e hora (ou dia), com zeros falsos e respostas vazias
+marcados como "Sem dados". O passo 2 (dataset.py) parte destas tabelas.
 Só usa a biblioteca padrão. Não faz fetch, pedidos às APIs, merge ou push.
+
+Uso (na raiz do repositório):
+    git fetch origin data
+    python -m src.processing.cleaning --ref origin/data
 """
 from __future__ import annotations
 
@@ -130,7 +137,7 @@ def read_data(raw: Path | None, ref: str, games: list[dict], repo: Path | None =
         hashes[filename] = digest.hexdigest()
     if not last_collected:
         raise ValueError("Não foram encontradas recolhas JSONL")
-    # Os brutos não são alterados: o motivo de cada caso fica nas regras de docs/review.md.
+    # Os brutos não são alterados: o motivo de cada caso fica nas regras de docs/processing.md.
     for _, entry, _ in implausible(tables):
         entry["status"] = "no_data"
     return tables, last_collected, hashes, sorted(dates)
@@ -283,7 +290,7 @@ def render(root: Path, games: list[dict], tables: dict, last_collected: dict, da
               "- [Fichas dos jogos por dia](metadados_diarios.csv)",
               "- [Estimativas SteamSpy por dia](steamspy_diario.csv)",
               "- [Origem: commit da branch data e hashes dos brutos](manifest.json)",
-              "- [Dicionário das colunas e regras](../docs/review.md)", "",
+              "- [Dicionário das colunas e regras](../../docs/processing.md)", "",
               "Os CSV têm cabeçalhos em português, texto UTF-8, vírgula como separador e ponto decimal. "
               "No Excel, usar **Dados → De Texto/CSV**, escolhendo UTF-8 e vírgula se necessário.", "",
               "## Estado das fontes", "", "| Fonte | Última tentativa (UTC) | OK | Sem dados | Erros | Ausentes |",
@@ -324,7 +331,7 @@ def render(root: Path, games: list[dict], tables: dict, last_collected: dict, da
     report += ["", "## Como interpretar", "",
         "- Um campo vazio significa desconhecido; zero é um valor observado. Jogos gratuitos válidos têm preço 0.00 USD.",
         "- `Ausente`: não houve registo; `Sem dados`: a API respondeu sem dados; `Erro`: a tentativa falhou.",
-        "- Zeros implausíveis da API e fichas vazias do SteamSpy contam como `Sem dados` (regras em `docs/review.md`).",
+        "- Zeros implausíveis da API e fichas vazias do SteamSpy contam como `Sem dados` (regras em `docs/processing.md`).",
         "- As médias e picos usam apenas respostas válidas, sem interpolação. Jogadores são simultâneos, não utilizadores únicos.",
         "- Preços da loja usam o contexto US do coletor (USD); SteamSpy é uma fonte separada de estimativas.",
         "- A última observação de cada fonte pode ter uma data diferente: confirmar as colunas `recolha_*_utc`.", ""]
@@ -351,7 +358,7 @@ def build(games_path: Path, out: Path, raw: Path | None = None, ref: str = "orig
     tables, last_collected, hashes, dates = read_data(raw, source_commit or ref, games, repo)
     out = out.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".review-build-", dir=out.parent) as tmp:
+    with tempfile.TemporaryDirectory(prefix=".clean-build-", dir=out.parent) as tmp:
         stage = Path(tmp)
         rows = render(stage, games, tables, last_collected, dates)
         manifest = {"schema_version": 1, "source_commit": source_commit,
@@ -371,7 +378,7 @@ def build(games_path: Path, out: Path, raw: Path | None = None, ref: str = "orig
                 continue
             # Mover diretamente da TemporaryDirectory preservaria o ACL privado
             # no Windows. O ficheiro novo deve herdar as permissões da pasta final.
-            sibling = target.parent / f".review-{uuid.uuid4().hex}.tmp"
+            sibling = target.parent / f".clean-{uuid.uuid4().hex}.tmp"
             try:
                 with sibling.open("xb") as stream:
                     stream.write(contents)
@@ -388,7 +395,7 @@ def build(games_path: Path, out: Path, raw: Path | None = None, ref: str = "orig
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--games", type=Path, default=Path("config/games.csv"))
-    parser.add_argument("--out", type=Path, default=Path("review"))
+    parser.add_argument("--out", type=Path, default=Path("data/clean"))
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--ref", default="origin/data", help="Snapshot Git já obtido por git fetch")
     source.add_argument("--raw", type=Path, help="Pasta raw de um checkout da branch data")
@@ -399,8 +406,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = build(args.games, args.out, args.raw, args.ref, args.repo)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError, tarfile.TarError) as exc:
-        parser.exit(1, f"Não foi possível gerar a review: {exc}\n")
-    print(f"Review: {result['games']} jogos, {result['period_start']} a {result['period_end']}; "
+        parser.exit(1, f"Não foi possível gerar os dados limpos: {exc}\n")
+    print(f"Dados limpos: {result['games']} jogos, {result['period_start']} a {result['period_end']}; "
           f"{sum(result['rows'].values())} linhas CSV em {args.out}")
     return 0
 
