@@ -2,7 +2,7 @@
 
 A ficha (nome, publisher, developer, tags, lançamento, plataformas, línguas)
 vem do `GetItems` em lotes de 200 jogos. O número de reviews e a percentagem positiva vêm da recolha horária da loja
-(`collect_store`); o endpoint `appreviews` deixou de responder em outubro de 2026.
+(`store.py`); o endpoint `appreviews` deixou de responder em outubro de 2026.
 
 Cada execução pede sempre todos os jogos, para os dados de um dia virem todos
 do mesmo run; só salta uma fonte se já houver uma recolha do dia sem erros. A
@@ -17,8 +17,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
-from src.api import STEAM_ITEMS_URL, SteamSpyClient, SteamStoreClient
-from src.collect_common import (append_jsonl, close_collection_logging, collection_record,
+from src.acquisition.api import STEAM_ITEMS_URL, SteamSpyClient, SteamStoreClient
+from src.acquisition.common import (append_jsonl, close_collection_logging, collection_record,
                                 day_path, load_games, setup_collection_logging, utc_now)
 
 STEAMSPY_ENDPOINT = "https://steamspy.com/api.php?request=appdetails&appid=<appid>"

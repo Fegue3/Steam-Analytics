@@ -71,7 +71,7 @@ jobs:
       - run: pip install -r requirements.txt
       # Para de pedir jogos aos 40 min e grava o que tiver; o run seguinte do dia
       # so pede os jogos em falta.
-      - run: python -m src.collect_daily --out store --max-minutes 40
+      - run: python -m src.acquisition.daily --out store --max-minutes 40
       - name: Commit e push para o branch data
         if: always()
         working-directory: store
