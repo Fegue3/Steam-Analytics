@@ -133,7 +133,8 @@ def build_dataset(clean: Path = DEFAULT_CLEAN) -> pd.DataFrame:
     # Jogadores: valores em falta, transformação e normalização por jogo
     df = interpolate_players(df)
     by_game = df.groupby("appid")["jogadores_tratado"]
-    df["log_jogadores"] = np.log1p(df["jogadores_tratado"])
+    # Arredondado: o último decimal de log1p varia entre versões do numpy.
+    df["log_jogadores"] = np.log1p(df["jogadores_tratado"]).round(10)
     df["jogadores_media_jogo"] = by_game.transform("mean").round(2)
     df["jogadores_rel_media"] = (df["jogadores_tratado"] / df["jogadores_media_jogo"]).round(4)
     std = by_game.transform("std").replace(0, np.nan)

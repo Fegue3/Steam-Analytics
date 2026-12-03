@@ -1,66 +1,87 @@
 # Steam Analytics
 
-**Projeto de Ciência de Dados (UBI, MEI 2026/27).** Monitorização da atividade e da popularidade de 500 jogos da Steam: jogadores de hora a hora, preços, descontos e avaliações, em 5 categorias de 100 jogos, de 28/10 a 10/11/2026.
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![Jogos](https://img.shields.io/badge/jogos-500-informational)
+![Observações](https://img.shields.io/badge/observa%C3%A7%C3%B5es-168%20000-informational)
+![Testes](https://img.shields.io/badge/testes-61%20offline-brightgreen)
 
-**Estado atual:** recolha e processamento concluídos; o dataset final está em
-`data/processed/steam_dataset.csv`. O notebook (EDA e visualização) e os bónus
-estão em desenvolvimento.
+Durante 14 dias, de 28/10 a 10/11/2026, recolhemos de hora a hora o número de jogadores, o preço, os
+descontos e as avaliações de 500 jogos da Steam, divididos em 5 categorias de 100. O objetivo é perceber
+quando se joga, que jogos atraem mais gente e se as avaliações e os descontos mudam alguma coisa.
 
-## Estrutura
+Projeto de Ciência de Dados do Mestrado em Engenharia Informática da Universidade da Beira Interior (2026/27).
 
-O repositório segue as etapas do enunciado:
+## O que os dados mostram
 
-```
-Steam-Analytics/
-├── config/                   lista dos 500 jogos, regras das categorias e exclusões
-├── src/
-│   ├── acquisition/          Data: seleção dos jogos e recolha (APIs, JSONL, logs)
-│   └── processing/           Data Processing: limpeza (passo 1) e dataset final (passo 2)
-├── data/
-│   ├── clean/                saída do passo 1: uma observação por jogo e hora/dia
-│   └── processed/            steam_dataset.csv, o dataset final
-├── tests/                    testes offline, um ficheiro por etapa
-├── docs/                     documentação de cada etapa e timeline do grupo
-└── .github/workflows/        agendamento da recolha horária e diária
-```
+- O Counter-Strike 2 tem sozinho 15% dos jogadores dos 500 jogos; os 250 menores
+  juntos têm 5%.
+- A atividade tem pico às 15h UTC e vale às 7h. Ao fim de semana há cerca de 30% mais jogadores,
+  e isto repete-se em 99% dos jogos.
+- Ser gratuito só pesa nos jogos competitivos: um competitivo gratuito típico tem quase 9 vezes os jogadores de um
+  pago. Nas outras categorias a diferença desaparece.
+- A % de avaliações positivas não se relaciona com a atividade
+  (Spearman −0,07); o número de avaliações sim (0,56).
+- Os 23 jogos que entraram em desconto ganharam 8% de jogadores de uma semana para a outra, enquanto os
+  que não mudaram perderam 9%: cerca de 17 pontos de diferença. Em alguns, como o Brotato, a atividade mais
+  do que duplicou.
 
-Os dados brutos (JSONL) e os logs das recolhas estão na branch `data`, o data
-lake do projeto, que nunca é alterada à mão.
+A análise completa, com os gráficos, está em [`notebooks/eda.ipynb`](notebooks/eda.ipynb).
+
+## Características
+
+- **Quatro fontes:** Steam Web API (jogadores), Steam Store (preços, descontos, avaliações e ficha do jogo),
+  SteamSpy (proprietários estimados) e o TOP 100 oficial da Steam na seleção dos jogos.
+- **Recolha agendada** no GitHub Actions, disparada à hora certa pelo cron-job.org, com logs de cada
+  execução e proteção contra recolhas duplicadas.
+- **Data lake imutável:** os brutos em JSONL e os logs vivem na branch `data` e nunca são editados à mão.
+- **Reprodutível:** o dataset final gera-se a partir dos brutos sem nenhum pedido às APIs, e o
+  `manifest.json` liga cada ficheiro ao commit exato dos dados.
+- **Zero falso ≠ zero real:** os coletores distinguem um jogo com 0 jogadores de um pedido falhado, e a
+  limpeza marca os zeros que a API devolve por engano.
+- **Sem dados pessoais:** só estatísticas agregadas e públicas, sem chaves de API.
+
+## Os dados
+
+| Ficheiro | Conteúdo |
+|---|---|
+| [`data/processed/steam_dataset.csv`](data/processed/steam_dataset.csv) | Dataset final: uma linha por jogo e hora UTC, 168 000 × 37 |
+| [`data/clean/`](data/clean/README.md) | Tabelas limpas intermédias (horária, ficha diária, SteamSpy) |
+| [`config/games.csv`](config/games.csv) | Os 500 jogos estudados, com a categoria de cada um |
+| branch `data` | Brutos (JSONL) e logs de todas as recolhas |
+
+Categorias: Competitivos, AAA, Independentes, Estratégia e simulação, Sobrevivência e cooperação. Os jogos
+de cada uma são os 100 mais jogados no dia da seleção, por isso a amostra não representa o catálogo inteiro
+da Steam.
 
 ## Instalação
 
-Python 3.10+ com `requests`, `pandas` e `numpy`. Nenhuma API precisa de chave e
-não é preciso instalar o projeto. Todos os comandos correm **na raiz do
-repositório**.
+Python 3.10+. Nenhuma API precisa de chave.
 
 ```bash
+git clone https://github.com/Fegue3/Steam-Analytics.git
+cd Steam-Analytics
 pip install -r requirements.txt
-python3 -m unittest discover -s tests -v   # testes offline (sem internet)
 ```
 
-## 1. Recolha (Data)
+Todos os comandos correm na raiz do repositório.
 
-A seleção correu uma vez, antes da recolha, e gerou `config/games.csv`. A
-recolha correu no GitHub Actions de hora a hora (jogadores e loja) e uma vez
-por dia (ficha da loja e SteamSpy), e gravou tudo na branch `data`.
+## Utilização
 
-```bash
-python3 -m src.acquisition.selection                  # gera config/games.csv (ver nota abaixo)
-python3 -m src.acquisition.players --out data --limit 10
-python3 -m src.acquisition.store --out data --limit 10
-python3 -m src.acquisition.daily --out data --limit 10
+### Carregar o dataset
+
+```python
+from src.processing.dataset import load_dataset
+
+df = load_dataset()   # DataFrame com datas em UTC, categorias ordenadas e inteiros com falta
+df.groupby("categoria", observed=True)["jogadores_tratado"].median()
 ```
 
-O seletor usa os jogadores do momento em que corre, por isso voltar a corrê-lo
-dá uma lista diferente. A lista usada no estudo é a de `config/games.csv` neste
-repositório, e a limpeza falha se os brutos não corresponderem a ela.
+### Abrir a análise
 
-Fontes, critérios de seleção, utilização responsável das APIs e agendamento:
-[`docs/acquisition.md`](docs/acquisition.md).
+Os notebooks abrem-se no Jupyter ou no VS Code a partir da raiz do repositório. O notebook final da entrega é [`steam_analytics.ipynb`](steam_analytics.ipynb); os notebooks de trabalho de
+cada secção estão em [`notebooks/`](notebooks/).
 
-## 2. Processamento (Data Processing)
-
-Reproduz o dataset final a partir dos brutos, sem pedidos às APIs:
+### Reproduzir o dataset a partir dos brutos
 
 ```bash
 git fetch origin data
@@ -68,16 +89,58 @@ python3 -m src.processing.cleaning --ref origin/data   # passo 1: limpeza -> dat
 python3 -m src.processing.dataset                      # passo 2: transformação -> data/processed/
 ```
 
-Carregar o dataset final (notebook, app):
+### Correr os coletores
 
-```python
-from src.processing.dataset import load_dataset
-df = load_dataset()
+```bash
+python3 -m src.acquisition.players --out data --limit 10   # jogadores (horário)
+python3 -m src.acquisition.store --out data --limit 10     # loja (horário)
+python3 -m src.acquisition.daily --out data --limit 10     # ficha e SteamSpy (diário)
 ```
 
-Regras de limpeza, valores em falta e dicionário das colunas:
-[`docs/processing.md`](docs/processing.md).
+`--limit 10` recolhe só os primeiros 10 jogos, para testar. O seletor
+(`python3 -m src.acquisition.selection`) usa os jogadores do momento em que corre, por isso gera hoje uma
+lista diferente da usada no estudo; a lista oficial é a de `config/games.csv`.
 
-## Contribuições
+### Testes
 
-O que foi feito e por quem: [`docs/timeline.md`](docs/timeline.md).
+```bash
+python3 -m unittest discover -s tests -v   # 61 testes, sem internet
+```
+
+## Estrutura
+
+```
+Steam-Analytics/
+├── config/              lista dos 500 jogos, regras das categorias e exclusões
+├── src/
+│   ├── acquisition/     seleção dos jogos e coletores (APIs, JSONL, logs)
+│   └── processing/      limpeza (passo 1) e dataset final (passo 2)
+├── data/
+│   ├── clean/           uma observação por jogo e hora/dia
+│   └── processed/       steam_dataset.csv
+├── notebooks/           notebooks de trabalho (EDA, ...)
+├── tests/               testes offline, um ficheiro por etapa
+├── docs/                documentação de cada etapa
+└── .github/workflows/   agendamento da recolha horária e diária
+```
+
+## Documentação
+
+- [`docs/acquisition.md`](docs/acquisition.md): fontes, critérios de seleção, limites das APIs e agendamento.
+- [`docs/processing.md`](docs/processing.md): regras de limpeza, valores em falta e dicionário das colunas.
+- [`docs/timeline.md`](docs/timeline.md): o que foi feito, por quem e quantas horas.
+
+## Estado
+
+Recolha, processamento e análise exploratória concluídos. A visualização final e o bónus (app Streamlit e RAG)
+estão em desenvolvimento.
+
+## Autores
+
+| Nome | Número | GitHub |
+|---|---|---|
+| Francisco Pereira | M16138 | [@Fegue3](https://github.com/Fegue3) |
+| Daniel Cardoso | M16845 | [@imdtcode](https://github.com/imdtcode) |
+| Hugo Serra | M16951 | [@Hug00x](https://github.com/Hug00x) |
+
+Unidade curricular de Ciência de Dados, Universidade da Beira Interior, 2026/27.
