@@ -34,7 +34,7 @@ Seletor de 100 jogos por categoria a partir das etiquetas e géneros do SteamSpy
 
 ## 4. Seleção dos jogos: nova versão
 
-**Responsável:** Francisco · **Commit:** `2081dd5` (18/10/2026) · **Horas:** 3
+**Responsável:** Francisco · **Commit:** `2081dd5` (18/10/2026) · **Horas:** 1
 
 Uma categoria por jogo pela etiqueta dominante, ranking por jogadores atuais e TOP 100 da Steam como fonte extra.
 
@@ -61,3 +61,9 @@ Transformação dos dados brutos em tabelas limpas na pasta `review/` (hoje `dat
 **Responsável:** Daniel · **Commit:** `a9ee506` (PR #4, 26/11/2026) · **Horas:** 1
 
 Dataset único com uma linha por jogo e por hora, e `load_dataset()` para o notebook e a app.
+
+## 9. Notebook da análise exploratória (EDA)
+
+**Responsável:** Francisco · **Commits:** `12c4cd4`, `3720c85` (PR #7, 01/12 a 03/12/2026) · **Horas:** 6
+
+Análise exploratória do dataset final em `notebooks/eda.ipynb` (estatística descritiva, análises univariada, bivariada e multivariada) e síntese com a resposta a cada questão de investigação (RQ1 a RQ6). Atualização do README com os principais resultados.
