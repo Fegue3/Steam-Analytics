@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
 from pathlib import Path
 
 from src.acquisition.api import STEAM_PLAYERS_URL, SteamPlayersClient
@@ -11,10 +10,10 @@ from src.acquisition.common import (append_jsonl, close_collection_logging, coll
                                 setup_collection_logging, utc_now)
 
 
-def collect(games: list[dict], out: Path, cache: Path | None = None) -> dict:
+def collect(games: list[dict], out: Path) -> dict:
     started = utc_now()
     logger = setup_collection_logging(out, "players", started)
-    client = SteamPlayersClient(cache or out / "cache" / "players", cache_hours=0, workers=6)
+    client = SteamPlayersClient(out / "cache" / "players", cache_hours=0, workers=6)
     results = client.fetch_players_many([game["appid"] for game in games])
     records = []
     for game in games:
@@ -38,7 +37,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Recolha horária de jogadores Steam")
     parser.add_argument("--games", type=Path, default=Path("config/games.csv"))
     parser.add_argument("--out", type=Path, default=Path("data"))
-    parser.add_argument("--cache", type=Path)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--force", action="store_true",
                         help="Recolhe mesmo que já exista uma recolha desta hora")
@@ -54,7 +52,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Recolha desta hora já existe; a saltar")
         return 0
     games = load_games(args.games)
-    collect(games[:args.limit] if args.limit else games, args.out, args.cache)
+    collect(games[:args.limit] if args.limit else games, args.out)
     return 0
 
 
