@@ -3,7 +3,7 @@
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Jogos](https://img.shields.io/badge/jogos-500-informational)
 ![Observações](https://img.shields.io/badge/observa%C3%A7%C3%B5es-168%20000-informational)
-![Testes](https://img.shields.io/badge/testes-61%20offline-brightgreen)
+![Testes](https://img.shields.io/badge/testes-97%20offline-brightgreen)
 
 Durante 14 dias, de 28/10 a 10/11/2026, recolhemos de hora a hora o número de jogadores, o preço, os
 descontos e as avaliações de 500 jogos da Steam, divididos em 5 categorias de 100. O objetivo é perceber
@@ -96,6 +96,25 @@ sítio ao arrastar ou fazer zoom no telemóvel, e no telemóvel os dias ficam nu
 da Steam pelo `appid`; os 14 jogos que usam outro caminho estão em `data/processed/imagens.csv` (gerado com
 `python3 streamlit_app/images.py`).
 
+### Consultar o assistente do estudo (RAG)
+
+Na app, escolher **Assistente do estudo**. Permite consultar as conclusões e limitações da EDA,
+comparar jogos e períodos, obter rankings e expandir as fontes e os cálculos. O âmbito e a base
+de jogadores (observados ou tratados) acompanham cada resposta; a conversa mantém-se na sessão.
+
+As respostas são geradas pelo **Qwen3-8B local, através do Ollama**, sem chave paga.
+O Ollama seleciona automaticamente a GPU compatível, conforme a memória disponível.
+Preparar com `.\scripts\setup_local_llm.ps1`; falhas do modelo são mostradas como erros explícitos.
+Instruções, métricas e limitações em
+[`docs/rag.md`](docs/rag.md).
+
+O notebook [`notebooks/bonus_streamlit_rag.ipynb`](notebooks/bonus_streamlit_rag.ipynb) reúne a apresentação
+da app, a arquitetura da RAG, exemplos com o Qwen real, conferência de cálculos, fontes e limitações,
+enquadrados nos critérios de Bónus do enunciado. Depois de preparar o modelo, abrir no Jupyter/VS Code,
+selecionar o ambiente Python do projeto e executar as células por ordem. O notebook regista explicitamente
+quando o Ollama não está disponível. O material técnico inclui a identificação do apoio de IA e os pontos
+que os autores devem rever e redigir para a entrega.
+
 ### Reproduzir o dataset a partir dos brutos
 
 ```bash
@@ -119,7 +138,7 @@ lista diferente da usada no estudo; a lista oficial é a de `config/games.csv`.
 ### Testes
 
 ```bash
-python3 -m unittest discover -s tests -v   # 61 testes, sem internet
+python3 -m unittest discover -s tests -v   # 97 testes, sem internet
 ```
 
 ## Estrutura
@@ -135,6 +154,8 @@ Steam-Analytics/
 │   └── processed/       steam_dataset.csv
 ├── notebooks/           notebooks de trabalho (EDA, ...)
 ├── streamlit_app/       app interativa (loja com os 500 jogos)
+├── rag/                 fontes, pesquisa, cálculos e Qwen local do assistente
+├── scripts/             preparação do modelo e verificação de integração real
 ├── tests/               testes offline, um ficheiro por etapa
 ├── docs/                documentação de cada etapa
 └── .github/workflows/   agendamento da recolha horária e diária
@@ -144,12 +165,14 @@ Steam-Analytics/
 
 - [`docs/acquisition.md`](docs/acquisition.md): fontes, critérios de seleção, limites das APIs e agendamento.
 - [`docs/processing.md`](docs/processing.md): regras de limpeza, valores em falta e dicionário das colunas.
+- [`docs/rag.md`](docs/rag.md): assistente, preparação do Qwen local, métricas e avaliação.
 - [`docs/timeline.md`](docs/timeline.md): o que foi feito, por quem e quantas horas.
 
 ## Estado
 
-Recolha, processamento e análise exploratória concluídos. A visualização final e o bónus (app Streamlit e RAG)
-estão em desenvolvimento.
+Recolha, processamento e análise exploratória concluídos. A app e a primeira versão da RAG estão
+implementadas; o assistente usa o Qwen local preparado com o script de instalação. O notebook final da entrega
+continua por consolidar. O apoio de IA na implementação da RAG está identificado em `docs/rag.md`.
 
 ## Autores
 

@@ -5,3 +5,4 @@ __pycache__/
 data/cache/
 logs/
 .clean-build-*/
+.streamlit/secrets.toml

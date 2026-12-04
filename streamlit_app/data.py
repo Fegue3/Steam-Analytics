@@ -22,6 +22,7 @@ IMAGES = ROOT / "data" / "processed" / "imagens.csv"
 STORE_URL = "https://store.steampowered.com/app/{}"
 DAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 STADIUM = 65_000  # lugares do Estádio da Luz
+_DATA_VERSION = None
 
 
 # ---------- carregamento (uma vez por servidor) ----------
@@ -269,6 +270,29 @@ def warm_up() -> None:
     threading.Thread(target=lambda: [job() for job in jobs], daemon=True).start()
 
 
+def refresh_if_changed() -> None:
+    """Invalida apenas recursos da app quando o CSV do snapshot é substituído."""
+    global _DATA_VERSION
+    path = ROOT / "data/processed/steam_dataset.csv"
+    version = (path.stat().st_mtime_ns, path.stat().st_size)
+    if _DATA_VERSION is not None and version != _DATA_VERSION:
+        for cached in (dataset, last_hour, days, coverage, games, by_day, hourly_mean,
+                       category_median, game_rows, ranks, warm_up):
+            cached.clear()
+    _DATA_VERSION = version
+
+
+@st.cache_resource(show_spinner="A preparar as fontes do assistente…")
+def _rag_engine(version, _frame):
+    from rag import Assistant
+    return Assistant(frame=_frame, root=ROOT)
+
+
+def rag_engine():
+    from rag.corpus import fingerprint
+    return _rag_engine(fingerprint(ROOT), dataset())
+
+
 # ---------- navegação (sem recarregar a página) ----------
 
 def _navigated() -> None:
@@ -277,10 +301,27 @@ def _navigated() -> None:
 
 
 def open_game(appid: int) -> None:
+    st.query_params.pop("view", None)
     st.query_params["app"] = str(appid)
     _navigated()
 
 
 def open_store() -> None:
+    st.query_params.pop("view", None)
     st.query_params.pop("app", None)
+    _navigated()
+
+
+def open_chat() -> None:
+    """Captura o estado atual, incluindo alterações feitas pelo fragmento do jogo."""
+    ss = st.session_state
+    app = st.query_params.get("app", "")
+    appid = int(app) if app.isdigit() and int(app) in games().index else None
+    day = ss.get(f"day_{appid}") if appid else ss.get("day")
+    selected_day = day.date().isoformat() if isinstance(day, pd.Timestamp) else None
+    category = None if appid else ss.get("cat")
+    ss.rag_page_context = {"appids": (appid,) if appid else (),
+                           "category": category if category in CATEGORIES else None,
+                           "start": selected_day, "end": selected_day}
+    st.query_params["view"] = "assistente"
     _navigated()
