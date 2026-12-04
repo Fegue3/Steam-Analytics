@@ -81,6 +81,21 @@ df.groupby("categoria", observed=True)["jogadores_tratado"].median()
 Os notebooks abrem-se no Jupyter ou no VS Code a partir da raiz do repositório. O notebook final da entrega é [`steam_analytics.ipynb`](steam_analytics.ipynb); os notebooks de trabalho de
 cada secção estão em [`notebooks/`](notebooks/).
 
+### Abrir a app Streamlit
+
+```bash
+streamlit run streamlit_app/app.py
+```
+
+Funciona como uma loja Steam com os 500 jogos: pesquisa, um carrossel com os 10 mais jogados, filtros por
+categoria, preço e desconto, e a opção de ver a loja num dia concreto. Na página de cada jogo escolhes um dia e
+clicas numa hora do gráfico: os indicadores de cima (jogadores, posição na categoria, preço e avaliações)
+passam a mostrar os valores dessa hora. Por baixo, um heatmap mostra cada um dos 14 dias hora a hora e outro
+gráfico compara um dia útil típico com o fim de semana. Os gráficos têm os eixos fixos, para não saírem do
+sítio ao arrastar ou fazer zoom no telemóvel, e no telemóvel os dias ficam numa fila com scroll lateral. A app lê só `data/processed/steam_dataset.csv`. As capas vêm do CDN
+da Steam pelo `appid`; os 14 jogos que usam outro caminho estão em `data/processed/imagens.csv` (gerado com
+`python3 streamlit_app/images.py`).
+
 ### Reproduzir o dataset a partir dos brutos
 
 ```bash
@@ -119,6 +134,7 @@ Steam-Analytics/
 │   ├── clean/           uma observação por jogo e hora/dia
 │   └── processed/       steam_dataset.csv
 ├── notebooks/           notebooks de trabalho (EDA, ...)
+├── streamlit_app/       app interativa (loja com os 500 jogos)
 ├── tests/               testes offline, um ficheiro por etapa
 ├── docs/                documentação de cada etapa
 └── .github/workflows/   agendamento da recolha horária e diária
