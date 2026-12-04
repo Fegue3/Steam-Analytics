@@ -212,7 +212,9 @@ ser acrescentados se a avaliação das perguntas relevantes mostrar necessidade.
 
 ## Demonstração e apoio de IA
 
-O notebook `notebooks/rag_demo.ipynb` demonstra a conversa com o modelo local. Requer Ollama e o Qwen preparados. Também se pode usar:
+O notebook [`notebooks/bonus_streamlit_rag.ipynb`](../notebooks/bonus_streamlit_rag.ipynb) apresenta a app,
+a RAG e a conversa com o modelo local, com fontes, cálculos e verificações executáveis.
+As células de geração requerem Ollama e o Qwen preparados. Também se pode usar:
 
 ```python
 from rag import Assistant, Scope

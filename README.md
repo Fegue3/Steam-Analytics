@@ -106,7 +106,7 @@ As respostas são geradas pelo **Qwen3-8B local, através do Ollama**, sem chave
 O Ollama seleciona automaticamente a GPU compatível, conforme a memória disponível.
 Preparar com `.\scripts\setup_local_llm.ps1`; falhas do modelo são mostradas como erros explícitos.
 Instruções, métricas e limitações em
-[`docs/rag.md`](docs/rag.md); demonstração sem interface em [`notebooks/rag_demo.ipynb`](notebooks/rag_demo.ipynb).
+[`docs/rag.md`](docs/rag.md).
 
 O notebook [`notebooks/bonus_streamlit_rag.ipynb`](notebooks/bonus_streamlit_rag.ipynb) reúne a apresentação
 da app, a arquitetura da RAG, exemplos com o Qwen real, conferência de cálculos, fontes e limitações,
