@@ -88,6 +88,13 @@
 .sa-count b { color: var(--text); font-size: 1.15rem; font-variant-numeric: tabular-nums; margin-right: 0.2rem; }
 .sa-empty { color: var(--muted); margin-top: 1.2rem; }
 
+/* ---------- assistente e navegação ---------- */
+.st-key-navigation { padding-bottom: 0.6rem; border-bottom: 1px solid var(--line); }
+.st-key-navigation [data-testid="column"]:last-child { display: flex; align-items: flex-end; }
+.st-key-rag-controls { margin-top: 1.5rem; padding: 1rem 1.2rem; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); }
+[data-testid="stChatMessage"] { border: 1px solid var(--line); border-radius: var(--radius); }
+
 /* pills (categorias e dias) */
 [data-testid="stButtonGroup"] button { transition: background 160ms var(--spring), transform 100ms ease-out; }
 [data-testid="stButtonGroup"] button:active { transform: scale(0.96); }

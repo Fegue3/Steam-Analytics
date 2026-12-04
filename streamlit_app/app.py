@@ -31,10 +31,20 @@ if st.session_state.pop("_scroll_top", False):
             "[d.querySelector('[data-testid=\"stMain\"]'),d.scrollingElement]"
             ".forEach(e=>e&&e.scrollTo({top:0,behavior:'instant'}));</script>", height=0)
 
+data.refresh_if_changed()
 table = data.games()
 data.warm_up()
+with st.container(key="navigation"):
+    nav_store, nav_chat = st.columns([1, 1])
+    nav_store.button("Explorar jogos", icon=":material/sports_esports:",
+                     on_click=data.open_store, key="nav-store")
+    nav_chat.button("Assistente do estudo", icon=":material/chat:",
+                    on_click=data.open_chat, key="nav-chat")
 appid = params.get("app")
-if appid and appid.isdigit() and int(appid) in table.index:
+if params.get("view") == "assistente":
+    import chat
+    chat.render()
+elif appid and appid.isdigit() and int(appid) in table.index:
     game.render(int(appid))
 else:
     store.render()
