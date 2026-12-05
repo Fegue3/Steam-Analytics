@@ -78,7 +78,7 @@ App interativa em `streamlit_app/`: loja com os 500 jogos, pesquisa, carrossel, 
 
 **Responsável:** Hugo · **Commits:** `2180ebf`, `41dcea7` (PR #9, 04/12/2026) · **Horas:** 4
 
-Assistente RAG em `rag/` com LLM local, integrado na app Streamlit como chat, e respetivos testes. Notebook da secção de bónus (`notebooks/bonus_streamlit_rag.ipynb`).
+Assistente RAG em `rag/` com LLM local, integrado na app Streamlit como chat, e respetivos testes. Notebook da secção de bónus, mais tarde integrado no capítulo 10 de `steam_analytics.ipynb`.
 
 ## 12. Notebook final
 

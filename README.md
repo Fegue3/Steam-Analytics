@@ -16,13 +16,13 @@ Projeto de Ciência de Dados do Mestrado em Engenharia Informática da Universid
 
 ## Funcionalidades
 
-- 🛰️ Quatro fontes: Steam Web API, Steam Store, SteamSpy e o TOP 100 oficial da Steam
-- ⏰ Recolha agendada no GitHub Actions (de hora a hora e diária), com logs de cada execução
-- 🗄️ Data lake imutável: brutos em JSONL e logs na branch `data`
-- 🔁 Dataset reprodutível a partir dos brutos, sem novos pedidos às APIs
-- 🎮 App Streamlit que funciona como uma loja Steam com os 500 jogos
-- 🤖 Assistente RAG com um LLM local (Qwen3 via Ollama), com fontes e cálculos verificáveis
-- 🔒 Sem dados pessoais nem chaves de API
+- Quatro fontes: Steam Web API, Steam Store, SteamSpy e o TOP 100 oficial da Steam
+- Recolha agendada no GitHub Actions (de hora a hora e diária), com logs de cada execução
+- Data lake imutável: brutos em JSONL e logs na branch `data`
+- Dataset reprodutível a partir dos brutos, sem novos pedidos às APIs
+- App Streamlit que funciona como uma loja Steam com os 500 jogos
+- Assistente RAG com um LLM local (Qwen3 via Ollama), com fontes e cálculos verificáveis
+- Sem dados pessoais nem chaves de API
 
 ## Perguntas de investigação
 
@@ -64,10 +64,8 @@ df.groupby("categoria", observed=True)["jogadores_tratado"].median()
 
 #### Notebook
 
-Abrir [`steam_analytics.ipynb`](steam_analytics.ipynb) no Jupyter ou no VS Code a partir da raiz do repositório
-e executar as células por ordem. O notebook de trabalho da análise exploratória está em
-[`notebooks/eda.ipynb`](notebooks/eda.ipynb).
-
+Abre o [`steam_analytics.ipynb`](steam_analytics.ipynb) no Jupyter ou no VS Code a partir da raiz do repositório
+e executar as células por ordem.
 #### App Streamlit (bónus)
 
 ```bash
@@ -80,11 +78,9 @@ Abre em `http://localhost:8501`. A app tem duas páginas:
   página por jogo com a atividade hora a hora, heatmap dos 14 dias e comparação com outros jogos.
 - **Assistente:** o assistente RAG descrito abaixo.
 
-A app lê apenas `data/processed/steam_dataset.csv`.
-
 #### Assistente do estudo, RAG com LLM local (bónus)
 
-O assistente responde a perguntas sobre os jogos e as seis RQ. Pesquisa nas conclusões do notebook e nas fichas
+O assistente responde a perguntas feitas pelo utilizador, especialmente sobre os jogos e as seis RQ. Pesquisa nas conclusões do notebook e nas fichas
 dos jogos, faz os cálculos em Python sobre o dataset e usa o **Qwen3-8B**, a correr localmente no
 [Ollama](https://ollama.com), para escrever a resposta. Cada resposta mostra as tabelas, os detalhes do cálculo
 e as fontes usadas. Não precisa de chave paga nem de serviço cloud.
@@ -111,8 +107,8 @@ streamlit run streamlit_app/app.py
 python3 scripts/check_local_llm.py
 ```
 
-Funciona melhor com uma GPU com 8 GB ou mais. Com menos memória, o Ollama passa parte do modelo para o CPU e
-cada resposta pode demorar 15–25 s. Configuração, avaliação e limitações em [`docs/rag.md`](docs/rag.md).
+Funciona melhor com uma GPU com 8 GB de VRam ou mais. Com menos memória, o Ollama passa parte do modelo para o CPU e
+cada resposta pode demorar 15–25 s. Mais informações no documento [`docs/rag.md`](docs/rag.md).
 
 #### Reproduzir o dataset a partir dos brutos
 
@@ -131,22 +127,23 @@ python3 -m src.acquisition.daily --out data --limit 10     # ficha e SteamSpy (d
 ```
 
 `--limit 10` recolhe só os primeiros 10 jogos, para testar. A lista usada no estudo é a de
-[`config/games.csv`](config/games.csv). O seletor (`python3 -m src.acquisition.selection`) usa os jogadores do
-momento, por isso hoje geraria uma lista diferente.
+[`config/games.csv`](config/games.csv).
 
 #### Testes
 
 ```bash
-python3 -m unittest discover -s tests -v   # 102 testes, sem internet
+python3 -m unittest discover -s tests -v   # 102 testes
 ```
 
-## Principais resultados
+## Resultados principais
 
 - O Counter-Strike 2 tem sozinho 15% dos jogadores dos 500 jogos; os 250 menores juntos têm 5%.
-- A atividade tem pico às 15h UTC e vale às 7h, e ao fim de semana há cerca de 30% mais jogadores (RQ1).
+- A atividade tem pico às 15h UTC e vale às 7h, e ao fim de semana joga-se cerca de 30% mais, em 99% dos jogos (RQ1).
 - Ser gratuito só pesa nos jogos competitivos, onde o gratuito típico tem quase 9 vezes os jogadores do pago (RQ2).
 - A percentagem de avaliações positivas não acompanha a atividade (Spearman −0,07); o número de avaliações sim (0,56) (RQ3).
-- Os jogos que entraram em desconto ganharam 8% de jogadores, enquanto os restantes perderam 9% (RQ4).
+- Os 23 jogos que entraram em desconto ganharam 8% de jogadores de uma semana para a outra, enquanto os que não mudaram de preço perderam 9% (RQ4).
+- Das características estudadas, só o número de idiomas acompanha a atividade: o jogo típico passa de cerca de 1 300 jogadores (até 9 idiomas) para 2 700 (13 ou mais) (RQ5).
+- Da primeira para a segunda semana o jogo típico perdeu 9% dos jogadores, e os lançamentos com menos de um ano perderam 17% (RQ6).
 
 ## Dados
 
@@ -155,7 +152,7 @@ python3 -m unittest discover -s tests -v   # 102 testes, sem internet
 | [`data/processed/steam_dataset.csv`](data/processed/steam_dataset.csv) | Dataset final: uma linha por jogo e hora UTC, 168 000 × 37 |
 | [`data/clean/`](data/clean/README.md) | Tabelas limpas intermédias (horária, ficha diária, SteamSpy) |
 | [`config/games.csv`](config/games.csv) | Os 500 jogos estudados e a categoria de cada um |
-| branch `data` | Brutos (JSONL) e logs de todas as recolhas |
+| branch `data` | Data lake com dados brutos (JSONL) e logs de todas as recolhas |
 
 Os dados vêm de fontes públicas e destinam-se a uso académico; continuam a aplicar-se os
 [termos da Steam Web API](https://steamcommunity.com/dev/apiterms). Os proprietários são estimativas do
@@ -193,5 +190,3 @@ Steam-Analytics/
 | Francisco Pereira | M16138 | [@Fegue3](https://github.com/Fegue3) |
 | Daniel Cardoso | M16845 | [@imdtcode](https://github.com/imdtcode) |
 | Hugo Serra | M16951 | [@Hug00x](https://github.com/Hug00x) |
-
-Unidade curricular de Ciência de Dados, Universidade da Beira Interior, 2026/27.

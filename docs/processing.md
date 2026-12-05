@@ -227,6 +227,6 @@ Os valores observados nunca são alterados: as colunas tratadas são colunas nov
 - Horas em UTC: o padrão diário mistura jogadores de vários fusos.
 - `popularidade` e `jogadores_media_jogo` usam o período inteiro; não devem ser
   usadas como variáveis de entrada para prever o futuro dentro do mesmo período.
-- O ficheiro tem ~58 MB (abaixo do limite de 100 MB do GitHub), porque os
+- O ficheiro tem ~57 MB (abaixo do limite de 100 MB do GitHub), porque os
   atributos fixos de cada jogo se repetem nas 336 horas, para o dataset ficar
   num único CSV.

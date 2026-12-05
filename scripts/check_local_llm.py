@@ -21,6 +21,8 @@ CASES = {
     "rq2": "Que diferenças existem entre jogos gratuitos e pagos por categoria?",
     "rq3": "Os jogos mais bem avaliados têm mais jogadores?",
     "rq4": "O que concluiu a análise sobre os descontos e quais são as limitações?",
+    "rq5": "Que características do jogo, como idiomas, plataformas e Steam Deck, acompanham uma maior atividade?",
+    "rq6": "Como evoluiu a atividade ao longo das duas semanas e que jogos ganharam ou perderam jogadores?",
     "ranking": "Quais foram os cinco jogos com maior média em todos os jogos?",
     "compare": "Compara Rust e Project Zomboid entre 1 e 5 de novembro.",
     "quality": "Qual é a diferença entre jogadores observados e tratados?",

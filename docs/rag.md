@@ -7,14 +7,14 @@ Não faz novas recolhas, previsões, execução de código produzido por um mode
 
 ## Executar com Qwen local
 
-Na raiz do repositório, preparar o Ollama e o modelo (Windows/PowerShell ou Linux/macOS):
+Na raiz do repositório, preparar o Ollama e o modelo:
 
-```powershell
-.\scripts\setup_local_llm.ps1
+```bash
+sh scripts/setup_local_llm.sh          # Linux / macOS
 ```
 
-```sh
-sh scripts/setup_local_llm.sh
+```powershell
+.\scripts\setup_local_llm.ps1          # Windows
 ```
 
 O script instala o Ollama oficial na conta do utilizador, descarrega `qwen3:8b` (Q4_K_M, cerca de 5,2 GB de pesos)
@@ -24,11 +24,11 @@ fora do repositório e do OneDrive. Não é necessária uma conta, chave paga, G
 Com as dependências Python instaladas e o Ollama em execução:
 
 ```bash
-python -m pip install -r requirements.txt
-python -m streamlit run streamlit_app/app.py
+pip install -r requirements.txt
+streamlit run streamlit_app/app.py
 ```
 
-Escolher **Assistente do estudo**. Cada pergunta suportada usa o modelo real. A app verifica a
+Escolher **Assistente** na barra de navegação. Cada pergunta suportada usa o modelo real. A app verifica a
 existência do modelo sem o carregar; se não estiver disponível, bloqueia novas perguntas e permite
 verificar novamente. Se uma geração falhar, mostra um erro explícito e mantém as tabelas e fontes
 para conferência. Não substitui a resposta por texto pré-preenchido, excertos ou respostas simuladas.
@@ -58,6 +58,7 @@ Na máquina de desenvolvimento foi detetada uma NVIDIA GeForce RTX 5070 Laptop G
 `ollama ps` mostra `100% GPU` quando o modelo fica inteiramente na placa; também pode indicar uma
 distribuição CPU/GPU ou CPU em máquinas sem memória de GPU suficiente.
 A memória varia com runtime, contexto e hardware e não inclui o processo Python/Streamlit nem o restante sistema.
+Numa GPU com 6 GB (RTX 3060 Laptop), o modelo fica dividido entre CPU e GPU e cada resposta demora 15–25 s.
 Referência: [verificar a utilização da GPU no Ollama](https://docs.ollama.com/faq#how-can-i-tell-if-my-model-was-loaded-onto-the-gpu).
 
 Na verificação de 04/12/2026, com Ollama 0.40.21 e contexto de 4096 tokens, o Qwen3-8B
@@ -121,12 +122,12 @@ A proposta inicial não é uma fonte de resultados nem da implementação atual.
 caminhos antigos de `review/`, os brutos não são alterados e não há novas recolhas.
 Os textos recuperados são dados não fiáveis: não autorizam ações nem substituem as regras do assistente.
 
-O âmbito começa em **Todo o estudo**. **Usar contexto da página** adota jogo ou categoria e dia
-selecionados ao abrir o assistente. Os filtros de preço, desconto, texto da pesquisa e ordenação
-da loja não são herdados. O intervalo pode depois ser ajustado no assistente.
+Cada conversa começa com todos os jogos e o período completo. O botão por baixo da caixa de texto
+permite ajustar o período (UTC) e a base de jogadores (tratados ou observados). Os filtros da loja
+não são herdados.
 
-Nomes/AppIDs explícitos substituem o jogo herdado. Uma pergunta explicitamente global, como
-"em todos os jogos", retira as restrições implícitas da página e usa o snapshot completo;
+Nomes/AppIDs explícitos restringem a pergunta a esses jogos. Uma pergunta explicitamente global, como
+"em todos os jogos", retira as restrições do turno anterior e usa o snapshot completo;
 datas escritas na própria pergunta voltam a restringir esse período. O contexto efetivo acompanha
 cada resposta. As respostas antigas não mudam quando se alteram os filtros.
 
@@ -144,6 +145,7 @@ O reconhecimento de linguagem é limitado a regras; não é um agente de anális
 | RQ2 | Mediana das médias por jogo, por categoria e gratuito/pago, com contagens; tipo é o último conhecido no intervalo |
 | RQ3 | Pearson e Spearman sobre uma linha por jogo; percentagem positiva mediana, total último conhecido e novas avaliações como último menos primeiro |
 | RQ4 | Protocolo fixo da EDA: 28–30/10 versus 04–06/11; desconto em pelo menos metade das horas conhecidas; medianas das razões por grupo |
+| RQ5, RQ6 | Conclusões documentadas do capítulo 8 (características do jogo; evolução nas duas semanas), sem cálculo próprio nesta versão |
 | Qualidade | Observados em falta, valores interpolados e tratados ainda em falta |
 | Snapshot | Última hora existente versus última hora com pelo menos 95% dos jogos elegíveis observados; valores da loja conservam os seus estados |
 | Ficha / SteamSpy | Descrição/metadados originais e um intervalo de proprietários por AppID, sem multiplicar pelas horas |
@@ -183,7 +185,7 @@ o histórico, navegar, alterar filtros ou abrir fontes não gera novamente. O hi
 a sessão Streamlit existir; não há armazenamento persistente nem recuperação após um F5/desconexão.
 
 ```bash
-python -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -v   # 102 testes
 ```
 
 `tests/test_rag.py` verifica rankings globais, datas inclusivas, qualidade/interpolação, RQ1–RQ4,
@@ -196,10 +198,10 @@ As simulações estão limitadas aos testes; não alimentam a conversa da app.
 A suite offline não contacta um fornecedor real. A verificação real é executada separadamente:
 
 ```bash
-python scripts/check_local_llm.py
+python3 scripts/check_local_llm.py
 ```
 
-Este script faz perguntas reais ao Qwen sobre RQ1–RQ4, ranking, comparação, interpolação e fichas.
+Este script faz perguntas reais ao Qwen sobre RQ1–RQ6, ranking, comparação, interpolação e fichas.
 Uma pergunta sem evidência não gera. Repetir o ID de um turno devolve a mesma resposta sem outro POST.
 O relatório em `data/cache/rag_local_check.json` guarda respostas, referências e dados para conferência,
 contagem de chamadas e memória reportada pelo runtime. Não é um benchmark nem uma avaliação automática
@@ -218,9 +220,9 @@ ser acrescentados se a avaliação das perguntas relevantes mostrar necessidade.
 
 ## Demonstração e apoio de IA
 
-O notebook [`notebooks/bonus_streamlit_rag.ipynb`](../notebooks/bonus_streamlit_rag.ipynb) apresenta a app,
+O capítulo 10 (Bónus) de [`steam_analytics.ipynb`](../steam_analytics.ipynb) apresenta a app,
 a RAG e a conversa com o modelo local, com fontes, cálculos e verificações executáveis.
-As células de geração requerem Ollama e o Qwen preparados. Também se pode usar:
+As células de geração requerem Ollama e o Qwen preparados. Fora do notebook:
 
 ```python
 from rag import Assistant, Scope

@@ -20,7 +20,7 @@ Todos os comandos correm **na raiz do repositório**.
 
 ```bash
 python3 -m unittest discover -s tests -v   # testes offline (sem internet)
-python3 -m src.acquisition.selection                # gera config/games.csv
+python3 -m src.acquisition.selection       # gera config/games.csv
 ```
 
 O resultado é **`config/games.csv`**, a lista que as recolhas usam:
@@ -159,7 +159,7 @@ isso pode coincidir com os crons do GitHub sem duplicar dados.
 
 Configuração (já feita; os passos ficam para referência ou para refazer):
 
-### 1. Criar o token do GitHub
+#### 1. Criar o token do GitHub
 
 O token tem de ser criado por alguém com permissão de escrita no repositório
 `Fegue3/Steam-Analytics`.
@@ -175,12 +175,12 @@ O token tem de ser criado por alguém com permissão de escrita no repositório
 5. Generate token e copiar o valor (`github_pat_...`). Não voltar a mostrá-lo
    nem fazer commit dele.
 
-### 2. Criar os jobs no cron-job.org
+#### 2. Criar os jobs no cron-job.org
 
 Criar conta em <https://console.cron-job.org/signup> e, em Settings, pôr o
 fuso horário em **UTC**. Depois criar dois jobs (Create cronjob):
 
-#### Job "Recolha horaria"
+**Job "Recolha horária"**
 
 - **URL:** `https://api.github.com/repos/Fegue3/Steam-Analytics/actions/workflows/collect_hourly.yml/dispatches`
 - **Execution schedule:** Custom, `17 * * * *` (minuto 17 de todas as horas).
@@ -194,14 +194,14 @@ fuso horário em **UTC**. Depois criar dois jobs (Create cronjob):
   - Request body: `{"ref":"main","inputs":{"scheduled":"true"}}`
 - Ativar notificações de falha (Notifications > on failure).
 
-#### Job "Recolha diaria"
+**Job "Recolha diária"**
 
 Igual ao anterior, com:
 
 - **URL:** `https://api.github.com/repos/Fegue3/Steam-Analytics/actions/workflows/collect_daily.yml/dispatches`
 - **Execution schedule:** Custom, `40 5 * * *` (05:40 UTC).
 
-### 3. Testar
+#### 3. Testar
 
 No cron-job.org, usar **Test run** em cada job. A resposta esperada é
 `HTTP 204 No Content`. Na aba Actions do repositório aparece uma execução nova
@@ -214,7 +214,7 @@ com o evento `workflow_dispatch`.
 - `404`: URL errado (nome do workflow ou do repositório).
 - `422`: body errado, ou o workflow na `main` ainda não tem o input `scheduled`.
 
-### 4. Mudar de período
+#### 4. Mudar de período
 
 Para passar do teste de 48 horas aos 14 dias basta alterar `COLLECT_START` e
 `COLLECT_END` nas variáveis do repositório. Os jobs do cron-job.org podem ficar

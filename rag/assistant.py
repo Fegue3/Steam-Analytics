@@ -130,7 +130,7 @@ class Assistant:
         if ids:
             scope = replace(scope, appids=ids, category=None)
         elif re.search(r"\b(neste jogo|deste jogo|jogo aberto)\b", query) and not scope.appids:
-            raise ValueError("Seleciona 'Usar contexto da página' com um jogo aberto, ou indica o nome/AppID.")
+            raise ValueError("Indica o nome ou o AppID do jogo.")
         for category in self.frame.categoria.astype(str).unique():
             if re.search(rf"(?<!\w){re.escape(normalize(category))}(?!\w)", query):
                 scope = replace(scope, category=str(category))
