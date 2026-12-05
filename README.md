@@ -53,6 +53,18 @@ Categorias: Competitivos, AAA, Independentes, Estratégia e simulação, Sobrevi
 de cada uma são os 100 mais jogados no dia da seleção, por isso a amostra não representa o catálogo inteiro
 da Steam.
 
+### Uso dos dados
+
+Os dados foram recolhidos para um projeto académico da UBI e estão publicados para que o estudo possa ser
+replicado com os mesmos dados. Destinam-se a uso académico e não têm licença própria: vêm de fontes
+públicas (Steam Web API, loja Steam e SteamSpy), cujas regras continuam a aplicar-se, como os
+[termos da Steam Web API](https://steamcommunity.com/dev/apiterms).
+
+- **Sem dados pessoais:** só valores agregados por jogo (jogadores em simultâneo, preços, avaliações).
+- **Estimativas:** os proprietários (`proprietarios_*_estimados`) são estimativas do SteamSpy, dadas
+  como intervalo, e não valores oficiais da Steam.
+- **Citação:** quem usar os dados deve indicar este repositório como fonte.
+
 ## Instalação
 
 Python 3.10+. Nenhuma API precisa de chave.
