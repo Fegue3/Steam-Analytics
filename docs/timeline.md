@@ -8,11 +8,11 @@ Elementos do grupo: Francisco Pereira (@Fegue3), Daniel Cardoso (@imdtcode), Hug
 
 | Elemento | Horas | Contribuição |
 |---|---|---|
-| Francisco Pereira | 13 | 34% |
-| Daniel Cardoso | 14 | 37% |
-| Hugo Serra | 11 | 29% |
+| Francisco Pereira | 18 | 42% |
+| Daniel Cardoso | 14 | 32% |
+| Hugo Serra | 11 | 26% |
 
-Horas estimadas, com uso de LLM no código. Nas tarefas em conjunto, cada elemento conta a sessão inteira. Percentagens calculadas sobre o total de horas do projeto (38 horas).
+Horas estimadas, com uso de LLM no código. Nas tarefas em conjunto, cada elemento conta a sessão inteira. Percentagens calculadas sobre o total de horas do projeto (43 horas).
 
 ## 1. Ideia do projeto
 
@@ -85,3 +85,9 @@ Assistente RAG em `rag/` com LLM local, integrado na app Streamlit como chat, e 
 **Responsável:** Daniel · **Commit:** `bc92bb3` (04/12/2026) · **Horas:** 6
 
 Implementação de grande parte do notebook final (`steam_analytics.ipynb`), juntando as várias etapas do projeto segundo a estrutura do enunciado.
+
+## 13. Notebook final: Ethical Considerations e Data Processing
+
+**Responsável:** Francisco · **Data:** 05/12/2026 · **Horas:** 5
+
+Secções 6 (Ethical Considerations) e 7 (Data Processing) do notebook final (`steam_analytics.ipynb`): considerações éticas no acesso, na obtenção e na disponibilização dos dados, e apresentação passo a passo da limpeza e da transformação dos dados até ao dataset final, com a função de carregamento.
