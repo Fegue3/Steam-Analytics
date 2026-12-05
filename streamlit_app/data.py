@@ -282,7 +282,7 @@ def refresh_if_changed() -> None:
     _DATA_VERSION = version
 
 
-@st.cache_resource(show_spinner="A preparar as fontes do assistente…")
+@st.cache_resource(show_spinner=False)  # o assistente já mostra o seu indicador
 def _rag_engine(version, _frame):
     from rag import Assistant
     return Assistant(frame=_frame, root=ROOT)

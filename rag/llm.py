@@ -170,7 +170,7 @@ def model_status(config: LLMConfig) -> tuple[bool, str]:
         names = {model["name"] for model in response.json()["models"]}
         expected = config.model if ":" in config.model else config.model + ":latest"
         if expected not in names:
-            return False, "O modelo local ainda não está instalado. Executa scripts/setup_local_llm.ps1."
+            return False, "O modelo local ainda não está instalado. Executa scripts/setup_local_llm.sh (Linux/macOS) ou scripts/setup_local_llm.ps1 (Windows)."
         return True, f"Qwen local · {config.model}"
     except (requests.RequestException, ValueError, KeyError, TypeError):
         return False, "Ollama indisponível. Inicia o Ollama e volta a verificar a ligação."

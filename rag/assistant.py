@@ -176,6 +176,12 @@ class Assistant:
             op, rq = "reviews", 3
         elif rq == 2 or re.search(r"gratuit|pagos|categorias|entre categorias", query):
             op, rq = "groups", 2
+        # RQ5 e RQ6 não têm operação de cálculo: respondem com a conclusão documentada da EDA.
+        elif rq == 5 or (re.search(r"idioma|plataforma|steam deck|caracteristicas do jogo", query)
+                         and not re.search(r"\b(?:que|quais)\s+jogos\b", query)):
+            op, rq, documented = "search", 5, True
+        elif rq == 6 or re.search(r"duas semanas|ao longo do periodo|evolu\w*.*atividade|atividade.*evolu|ganh\w* ou perd", query):
+            op, rq, documented = "search", 6, True
         elif rq == 1 or re.search(r"fim de semana|fins de semana|dias uteis|sabado|domingo|ao longo do dia|hora do dia|atividade.*semana", query):
             op, rq = "temporal", 1
         elif re.search(r"\b(?:que|quais|lista|mostra|procura|pesquisa|encontra|indica|which|find|list)\b.*\b(?:jogos|games)\b|\b(?:jogos|games) (?:de|com|sobre|with)\b", query):
@@ -231,7 +237,7 @@ class Assistant:
                                                  "Última linha válida por AppID, sem somar repetições.", kind="data",
                                                  version=digest(self.root / "data/clean/steamspy_diario.csv")), 1.0))
             if not sources:
-                raise ValueError("Não encontrei evidência suficiente. Experimenta uma pergunta sobre as RQ1–RQ4, "
+                raise ValueError("Não encontrei evidência suficiente. Experimenta uma pergunta sobre as RQ1–RQ6, "
                                  "um jogo pelo nome/AppID ou um ranking pela média de jogadores.")
             answer = Answer(question, "", request.scope, sources, calculation, request)
             if request.note:
