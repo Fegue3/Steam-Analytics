@@ -83,7 +83,7 @@ def top_tags(weighted: str | float, n: int = TOP_TAGS) -> str | float:
 def game_features(clean: Path, start: pd.Timestamp) -> pd.DataFrame:
     meta = latest_ok(read(clean / "metadados_diarios.csv"), "estado_metadados")
     released = pd.to_datetime(meta["lancamento"], errors="coerce")
-    platforms = meta[["windows", "mac", "linux"]].replace(YES)
+    platforms = meta[["windows", "mac", "linux"]].eq("Sim")  # "Sim" -> True; "Não" ou vazio -> False
     features = pd.DataFrame({
         "appid": meta["appid"],
         "editora": meta["editora"],

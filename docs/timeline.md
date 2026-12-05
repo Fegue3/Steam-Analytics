@@ -8,11 +8,11 @@ Elementos do grupo: Francisco Pereira (@Fegue3), Daniel Cardoso (@imdtcode), Hug
 
 | Elemento | Horas | Contribuição |
 |---|---|---|
-| Francisco Pereira | 8 | 34% |
-| Daniel Cardoso | 8 | 34% |
-| Hugo Serra | 7 | 30% |
+| Francisco Pereira | 13 | 34% |
+| Daniel Cardoso | 14 | 37% |
+| Hugo Serra | 11 | 29% |
 
-Horas estimadas, com uso de LLM no código. Nas tarefas em conjunto, cada elemento conta a sessão inteira. Percentagens do trabalho feito até ao dataset final, a rever no fim do projeto (o RAG fica a cargo do Hugo).
+Horas estimadas, com uso de LLM no código. Nas tarefas em conjunto, cada elemento conta a sessão inteira. Percentagens calculadas sobre o total de horas do projeto (38 horas).
 
 ## 1. Ideia do projeto
 
@@ -67,3 +67,21 @@ Dataset único com uma linha por jogo e por hora, e `load_dataset()` para o note
 **Responsável:** Francisco · **Commits:** `12c4cd4`, `3720c85` (PR #7, 01/12 a 03/12/2026) · **Horas:** 6
 
 Análise exploratória do dataset final em `notebooks/eda.ipynb` (estatística descritiva, análises univariada, bivariada e multivariada) e síntese com a resposta a cada questão de investigação (RQ1 a RQ6). Atualização do README com os principais resultados.
+
+## 10. App Streamlit (bónus)
+
+**Responsável:** Francisco · **Commits:** `668dde2`, `1ba81bf`, `f2dad30`, `4980d7e` (PR #8, 04/12/2026) · **Horas:** 1
+
+App interativa em `streamlit_app/`: loja com os 500 jogos, pesquisa, carrossel, filtros e página de cada jogo com a atividade por dia e por hora. Script que verifica as capas no CDN da Steam e grava `data/processed/imagens.csv`.
+
+## 11. RAG e notebook do bónus
+
+**Responsável:** Hugo · **Commits:** `2180ebf`, `41dcea7` (PR #9, 04/12/2026) · **Horas:** 4
+
+Assistente RAG em `rag/` com LLM local, integrado na app Streamlit como chat, e respetivos testes. Notebook da secção de bónus (`notebooks/bonus_streamlit_rag.ipynb`).
+
+## 12. Notebook final
+
+**Responsável:** Daniel · **Commit:** `bc92bb3` (04/12/2026) · **Horas:** 6
+
+Implementação de grande parte do notebook final (`steam_analytics.ipynb`), juntando as várias etapas do projeto segundo a estrutura do enunciado.
