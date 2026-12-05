@@ -103,8 +103,10 @@ esse DataFrame, não voltam a limpar dados e não voltam a interpolar.
 ## Fontes e âmbito
 
 - `README.md`, `docs/acquisition.md` e `docs/processing.md`: documentação atual.
-- `notebooks/eda.ipynb`: apenas células Markdown, com ID de célula, título e RQ. Os outputs e
-  imagens não são indexados. A síntese é separada por RQ e as limitações são recuperadas em conjunto.
+- `steam_analytics.ipynb`: apenas o texto Markdown do capítulo 8, com índice/ID de célula, título e RQ.
+  Os restantes capítulos, blocos de código, outputs e imagens não são indexados. A síntese é separada
+  por RQ e as limitações são recuperadas em conjunto. `notebooks/eda.ipynb` fica como ficheiro de trabalho;
+  o assistente não o consulta.
 - `config/games.csv` e `data/clean/metadados_diarios.csv`: uma ficha por jogo, com a última linha
   válida completa e a data de recolha. Descrições desconhecidas não são inventadas.
 - `data/processed/steam_dataset.csv`: autoridade para os cálculos, independentemente do top de documentos.

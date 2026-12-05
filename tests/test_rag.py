@@ -9,8 +9,45 @@ from rag import Assistant, Conversation, Scope
 from rag.analytics import calculate
 from rag.assistant import parse_dates
 from rag.llm import GenerationError, LLMConfig, build_messages, generate_answer, model_status
-from rag.corpus import Source
+from rag.corpus import INPUT_FILES, ROOT, STUDY_NOTEBOOK, Source, _study_markdown, fingerprint
 from rag.retrieval import Hit, Retriever, normalize
+
+
+class RagCorpusTest(unittest.TestCase):
+    def test_only_chapter_eight_prose_is_selected_with_original_cell_locations(self):
+        cells = [
+            {"cell_type": "markdown", "id": "before", "source": "## 7. Data Processing\nTexto anterior."},
+            {"cell_type": "markdown", "id": "fake", "source": "```python\n## 8. Falso\nIGNORAR\n```"},
+            {"cell_type": "markdown", "id": "start", "source": "## 8. Exploratory Data Analysis\nIntrodução da EDA."},
+            {"cell_type": "code", "id": "code", "source": "SEGREDO_CODIGO", "outputs": ["SEGREDO_OUTPUT"]},
+            {"cell_type": "markdown", "id": "body", "source": "### 8.1 Resultados\nResultado válido.\n```python\nSEGREDO_BLOCO\n```"},
+            {"cell_type": "markdown", "id": "end", "source": "Última conclusão.\n## 9. Data Visualization\nIGNORAR_VISUALIZACAO"},
+            {"cell_type": "markdown", "id": "bonus", "source": "## 10. Bónus\nIGNORAR_BONUS"},
+        ]
+        selected = list(_study_markdown({"cells": cells}))
+        self.assertEqual([(i, c["id"]) for i, c, _ in selected], [(2, "start"), (4, "body"), (5, "end")])
+        text = "\n".join(s for _, _, s in selected)
+        for expected in ["Introdução da EDA", "Resultado válido", "Última conclusão"]:
+            self.assertIn(expected, text)
+        for forbidden in ["Texto anterior", "IGNORAR", "SEGREDO"]:
+            self.assertNotIn(forbidden, text)
+
+    def test_chapter_boundaries_can_share_a_markdown_cell(self):
+        notebook = {"cells": [{"cell_type": "markdown", "id": "mixed", "source":
+                              "## 7. Processamento\nANTES\n## 8. EDA\nRESULTADO\n## 9. Visualização\nDEPOIS"}]}
+        selected = list(_study_markdown(notebook))
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0][0:2], (0, notebook["cells"][0]))
+        self.assertEqual(selected[0][2], "## 8. EDA\nRESULTADO\n")
+
+    def test_missing_chapter_fails_instead_of_indexing_other_sections(self):
+        with self.assertRaisesRegex(ValueError, "capítulo 8"):
+            list(_study_markdown({"cells": [{"cell_type": "markdown", "source": "## 9. Visualização\nTexto"}]}))
+
+    def test_cache_tracks_main_notebook_instead_of_working_copy(self):
+        self.assertIn(STUDY_NOTEBOOK, INPUT_FILES)
+        self.assertNotIn("notebooks/eda.ipynb", INPUT_FILES)
+        self.assertIn(STUDY_NOTEBOOK, [name for name, _, _ in fingerprint()])
 
 
 class RagStudyTest(unittest.TestCase):
@@ -18,6 +55,16 @@ class RagStudyTest(unittest.TestCase):
     def setUpClass(cls):
         cls.engine = Assistant()
         cls.frame = cls.engine.frame
+
+    def test_study_sources_point_only_to_chapter_eight_in_main_notebook(self):
+        notebook = json.loads((ROOT / STUDY_NOTEBOOK).read_text(encoding="utf-8"))
+        allowed = {f"célula {index} · {cell.get('id', index)}"
+                   for index, cell, _ in _study_markdown(notebook)}
+        sources = [s for s in self.engine.retriever.sources if s.kind in {"study", "limitations"}]
+        self.assertTrue(sources)
+        self.assertTrue(all(s.path == STUDY_NOTEBOOK and s.locator in allowed for s in sources))
+        self.assertEqual({rq for s in sources for rq in s.rqs}, set(range(1, 7)))
+        self.assertTrue(any(s.kind == "limitations" for s in sources))
 
     def test_global_ranking_includes_entire_sample_despite_open_game(self):
         answer = self.engine.prepare("Quais foram os cinco jogos com maior média em todos os jogos?",
@@ -71,7 +118,7 @@ class RagStudyTest(unittest.TestCase):
     def test_stricter_relevance_keeps_named_games_and_project_documentation(self):
         for question, kind in [("O que é CS2?", "game"), ("Quem desenvolveu Rust?", "game"),
                                ("Como foi feita a seleção dos jogos?", "documentation"),
-                               ("Como funciona a limpeza dos dados?", "study")]:
+                               ("Como funciona a limpeza dos dados?", "documentation")]:
             with self.subTest(question=question):
                 answer = self.engine.prepare(question)
                 self.assertEqual(answer.mode, "evidência")
@@ -178,7 +225,11 @@ class RagStudyTest(unittest.TestCase):
         recovered = "\n".join(hit.source.text for hit in documented.sources)
         self.assertIn("23 jogos", recovered)
         self.assertIn("Associação não implica causalidade", recovered)
-        self.assertTrue(any(h.source.locator.startswith("célula 78") for h in documented.sources))
+        notebook = json.loads((ROOT / STUDY_NOTEBOOK).read_text(encoding="utf-8"))
+        summary_index = next(i for i, c in enumerate(notebook["cells"])
+                             if "**RQ4." in "".join(c.get("source", [])) and "**Limitações**" in "".join(c.get("source", [])))
+        self.assertTrue(any(h.source.path == STUDY_NOTEBOOK
+                            and h.source.locator.startswith(f"célula {summary_index} ·") for h in documented.sources))
 
     def test_unsupported_questions_do_not_generate(self):
         with patch.object(self.engine, "generator") as generator:

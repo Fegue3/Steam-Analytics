@@ -11,7 +11,8 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 TEXT_FILES = ("README.md", "docs/acquisition.md", "docs/processing.md")
-INPUT_FILES = (*TEXT_FILES, "notebooks/eda.ipynb", "config/games.csv",
+STUDY_NOTEBOOK = "steam_analytics.ipynb"
+INPUT_FILES = (*TEXT_FILES, STUDY_NOTEBOOK, "config/games.csv",
                "data/processed/steam_dataset.csv", "data/clean/metadados_diarios.csv",
                "data/clean/steamspy_diario.csv", "data/clean/manifest.json")
 
@@ -72,6 +73,41 @@ def _sections(text: str):
     return re.split(r"(?m)(?=^#{1,4} |^\*\*RQ[1-6]\. |^\*\*Limitações\*\*)", text)
 
 
+def _study_markdown(notebook: dict):
+    """Texto do capítulo 8, com os índices/IDs originais; ignora código e outputs."""
+    inside = False
+    for index, cell in enumerate(notebook["cells"]):
+        if cell["cell_type"] != "markdown":
+            continue
+        lines = []
+        fence = None
+        for line in "".join(cell.get("source", [])).splitlines(keepends=True):
+            marker = re.match(r"^[ \t]*(`{3,}|~{3,})", line)
+            if marker:
+                delimiter = marker.group(1)
+                if fence is None:
+                    fence = delimiter
+                elif delimiter[0] == fence[0] and len(delimiter) >= len(fence):
+                    fence = None
+                continue
+            if fence is not None:
+                continue
+            heading = re.match(r"^##[ \t]+(.+?)\s*$", line)
+            if heading:
+                if inside:
+                    if lines:
+                        yield index, cell, "".join(lines)
+                    return
+                if re.match(r"8\.[ \t]+", heading.group(1)):
+                    inside = True
+            if inside:
+                lines.append(line)
+        if lines:
+            yield index, cell, "".join(lines)
+    if not inside:
+        raise ValueError(f"Não encontrei o capítulo 8 em {STUDY_NOTEBOOK}.")
+
+
 def build_corpus(root: Path = ROOT) -> list[Source]:
     documents: list[Source] = []
 
@@ -95,15 +131,13 @@ def build_corpus(root: Path = ROOT) -> list[Source]:
                 title = section.splitlines()[0].lstrip("# ")
             add(name, title, section, kind="documentation", version=digest(path))
 
-    name = "notebooks/eda.ipynb"
+    name = STUDY_NOTEBOOK
     path = root / name
     notebook = json.loads(path.read_text(encoding="utf-8"))
     title, active_rqs = "EDA", ()
     version = digest(path)
-    for index, cell in enumerate(notebook["cells"]):
-        if cell["cell_type"] != "markdown":
-            continue
-        for section in _sections("".join(cell.get("source", []))):
+    for index, cell, text in _study_markdown(notebook):
+        for section in _sections(text):
             if not section.strip():
                 continue
             first = section.strip().splitlines()[0]

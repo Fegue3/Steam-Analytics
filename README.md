@@ -25,7 +25,7 @@ Projeto de Ciência de Dados do Mestrado em Engenharia Informática da Universid
   que não mudaram perderam 9%: cerca de 17 pontos de diferença. Em alguns, como o Brotato, a atividade mais
   do que duplicou.
 
-A análise completa, com os gráficos, está em [`notebooks/eda.ipynb`](notebooks/eda.ipynb).
+A análise completa, com os gráficos, está no capítulo 8 de [`steam_analytics.ipynb`](steam_analytics.ipynb).
 
 ## Características
 

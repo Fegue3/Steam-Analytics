@@ -8,11 +8,11 @@ Elementos do grupo: Francisco Pereira (@Fegue3), Daniel Cardoso (@imdtcode), Hug
 
 | Elemento | Horas | Contribuição |
 |---|---|---|
-| Francisco Pereira | 18 | 42% |
-| Daniel Cardoso | 14 | 32% |
-| Hugo Serra | 11 | 26% |
+| Francisco Pereira | 18 | 38% |
+| Daniel Cardoso | 14 | 29% |
+| Hugo Serra | 16 | 33% |
 
-Horas estimadas, com uso de LLM no código. Nas tarefas em conjunto, cada elemento conta a sessão inteira. Percentagens calculadas sobre o total de horas do projeto (43 horas).
+Horas estimadas, com uso de LLM no código. Nas tarefas em conjunto, cada elemento conta a sessão inteira. Percentagens calculadas sobre o total de horas do projeto (48 horas).
 
 ## 1. Ideia do projeto
 
@@ -91,3 +91,9 @@ Implementação de grande parte do notebook final (`steam_analytics.ipynb`), jun
 **Responsável:** Francisco · **Data:** 05/12/2026 · **Horas:** 5
 
 Secções 6 (Ethical Considerations) e 7 (Data Processing) do notebook final (`steam_analytics.ipynb`): considerações éticas no acesso, na obtenção e na disponibilização dos dados, e apresentação passo a passo da limpeza e da transformação dos dados até ao dataset final, com a função de carregamento.
+
+## 14. Notebook final: Data Visualization e Bónus (RAG)
+
+**Responsável:** Hugo · **Data:** 05/12/2026 · **Horas:** 5
+
+Redação e organização dos capítulos 9 (Data Visualization) e 10 (Bónus), com ajustes aos gráficos e à apresentação dos exemplos do assistente. Adaptação do corpus da RAG para consultar a análise exploratória do notebook principal e verificação dos testes dos cálculos e da interface. Integração dos dois capítulos em `steam_analytics.ipynb`. Atualização da introdução da arquitetura e das tabelas de etapas, bibliotecas e software no capítulo 4.
