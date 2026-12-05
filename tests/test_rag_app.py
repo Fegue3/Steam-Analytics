@@ -59,7 +59,8 @@ class RagAppTest(unittest.TestCase):
             self.assertTrue(app.chat_input[0].disabled)
             self.assertTrue(app.button(key="rag-suggestion-6").disabled)
             self.assertEqual(len(app.session_state.rag_conversation.turns), 0)
-            self.assertTrue(any("não está configurado" in error.value for error in app.error))
+            self.assertTrue(any("sa-status bad" in h.proto.body and "não está configurado" in h.proto.body
+                                for h in app.get("html")))
             post.assert_not_called()
 
     def test_suggestions_and_questions_always_use_the_model(self):

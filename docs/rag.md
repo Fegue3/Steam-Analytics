@@ -7,10 +7,14 @@ Não faz novas recolhas, previsões, execução de código produzido por um mode
 
 ## Executar com Qwen local
 
-Na raiz do repositório, preparar o Ollama e o modelo (Windows/PowerShell):
+Na raiz do repositório, preparar o Ollama e o modelo (Windows/PowerShell ou Linux/macOS):
 
 ```powershell
 .\scripts\setup_local_llm.ps1
+```
+
+```sh
+sh scripts/setup_local_llm.sh
 ```
 
 O script instala o Ollama oficial na conta do utilizador, descarrega `qwen3:8b` (Q4_K_M, cerca de 5,2 GB de pesos)

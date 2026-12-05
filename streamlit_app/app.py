@@ -34,14 +34,16 @@ if st.session_state.pop("_scroll_top", False):
 data.refresh_if_changed()
 table = data.games()
 data.warm_up()
-with st.container(key="navigation"):
-    nav_store, nav_chat = st.columns([1, 1])
-    nav_store.button("Explorar jogos", icon=":material/sports_esports:",
-                     on_click=data.open_store, key="nav-store")
-    nav_chat.button("Assistente do estudo", icon=":material/chat:",
-                    on_click=data.open_chat, key="nav-chat")
+on_chat = params.get("view") == "assistente"
+with st.container(key="navigation", horizontal=True, vertical_alignment="center"):
+    st.html('<div class="sa-brand">Steam <span>Analytics</span></div>')
+    with st.container(key="segments", horizontal=True, gap=None):
+        st.button("Explorar jogos", icon=":material/sports_esports:", on_click=data.open_store,
+                  key="nav-store", type="secondary" if on_chat else "primary")
+        st.button("Assistente", icon=":material/forum:", on_click=data.open_chat,
+                  key="nav-chat", type="primary" if on_chat else "secondary")
 appid = params.get("app")
-if params.get("view") == "assistente":
+if on_chat:
     import chat
     chat.render()
 elif appid and appid.isdigit() and int(appid) in table.index:

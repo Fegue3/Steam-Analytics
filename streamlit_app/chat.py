@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from html import escape
+import time
 from uuid import uuid4
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 import data
 from rag import Conversation, Scope
@@ -17,6 +20,8 @@ SUGGESTIONS = {
     "RQ2 · Categorias": "Que diferenças existem entre jogos gratuitos e pagos por categoria?",
     "RQ3 · Avaliações": "Os jogos mais bem avaliados têm mais jogadores?",
     "RQ4 · Descontos": "O que concluiu a análise sobre os descontos e quais são as limitações?",
+    "RQ5 · Características": "Que características do jogo, como idiomas, plataformas e Steam Deck, acompanham uma maior atividade?",
+    "RQ6 · Evolução": "Como evoluiu a atividade ao longo das duas semanas e que jogos ganharam ou perderam jogadores?",
     "Top 5 global": "Quais foram os cinco jogos com maior média de jogadores em todos os jogos?",
     "Comparar jogos": "Compara Rust e Project Zomboid entre 1 e 5 de novembro de 2026.",
     "Dados estimados": "Qual é a diferença entre jogadores observados e tratados?",
@@ -55,13 +60,24 @@ def scope_label(scope: Scope) -> str:
     return f"{universe} · {start} a {end}{hour} UTC · jogadores {scope.basis}"
 
 
-def _render_answer(answer) -> None:
+def _typewriter(text: str):
+    """Revela a resposta palavra a palavra (~1,5 s no total), como num chat."""
+    words = text.split(" ")
+    delay = min(0.035, 1.5 / max(len(words), 1))
+    for index, word in enumerate(words):
+        yield word + (" " if index < len(words) - 1 else "")
+        time.sleep(delay)
+
+
+def _render_answer(answer, animate: bool = False) -> None:
     with st.chat_message("user"):
         st.markdown(answer.question)
     with st.chat_message("assistant"):
         st.caption(scope_label(answer.scope))
         if answer.mode in {"erro de geração", "modelo indisponível", "erro"}:
             st.error(answer.text)
+        elif animate:
+            st.write_stream(_typewriter(answer.text))
         else:
             st.markdown(answer.text)
         if answer.warning:
@@ -83,67 +99,138 @@ def _render_answer(answer) -> None:
             st.caption(f"Resposta gerada por {answer.model}. As tabelas são calculadas diretamente nos dados do estudo.")
 
 
+def _short_date(value) -> str:
+    return pd.Timestamp(value).strftime("%d/%m")
+
+
+THINKING = ('<div class="sa-thinking"><span class="dots"><i></i><i></i><i></i></span>'
+            'A consultar os dados e a escrever a resposta…</div>')
+
+
+def _queue(text: str | None) -> None:
+    """Callback: guarda a pergunta antes do desenho, para a conversa aparecer logo no primeiro frame."""
+    text = (text or "").strip()
+    if text and not st.session_state.get("rag_pending"):
+        st.session_state.rag_pending = text
+        st.session_state._rag_scroll = st.session_state.get("_rag_scroll", 0) + 1
+
+
+def _queue_typed() -> None:
+    _queue(st.session_state.get("rag-question"))
+
+
+def _scroll_to_latest() -> None:
+    """Leva a vista para a pergunta mais recente, por baixo da barra fixa."""
+    nonce = st.session_state.get("_rag_scroll", 0)
+    if not nonce:
+        return
+    with st.container(key="rag-scroll"):
+        components.html(
+            f"<script>/*{nonce}*/const d=window.parent.document;"
+            "requestAnimationFrame(()=>{const a=d.querySelectorAll('.sa-anchor');"
+            "a.length&&a[a.length-1].scrollIntoView({behavior:'smooth',block:'start'});});</script>", height=0)
+
+
 def render() -> None:
-    st.html('<header class="sa-masthead"><div class="sa-wordmark">ASSISTENTE <span>DO ESTUDO</span></div>'
-            '<div class="sa-rule"></div><p>Pergunta sobre os jogos e as análises de 28/10 a 10/11/2026.</p></header>')
     st.session_state.setdefault("rag_conversation", Conversation())
+    conversation = st.session_state.rag_conversation
+    pending = st.session_state.get("rag_pending")
+    empty = not conversation.turns and not pending
     preferences = st.session_state.setdefault("rag_preferences", {})
-    for key in ("rag-scope", "rag-basis"):
-        if key not in st.session_state and key in preferences:
-            st.session_state[key] = preferences[key]
+    if "rag-basis" not in st.session_state:
+        st.session_state["rag-basis"] = preferences.get("rag-basis", "tratados")
     config = configuration()
     ready, status = model_status(config)
-    if ready:
-        st.caption(status)
+
+    days = data.days()
+    first, last = pd.Timestamp(days[0]).date(), pd.Timestamp(days[-1]).date()
+    if "rag-dates" not in st.session_state:
+        st.session_state["rag-dates"] = preferences.get("rag-dates", (first, last))
+
+    if empty:
+        st.html('<header class="sa-masthead"><div class="sa-wordmark">ASSISTENTE <span>DO ESTUDO</span></div>'
+                '<div class="sa-rule"></div>'
+                '<p>Pergunta sobre os 500 jogos e as análises de 28/10 a 10/11/2026. Cada resposta mostra os cálculos e as fontes.</p>'
+                '</header>')
+
+    # Conversa primeiro: respostas anteriores e, se houver, a pergunta em curso com o indicador.
+    with st.container(key="rag-history"):
+        fresh = st.session_state.pop("_rag_fresh", None)
+        items = list(conversation.turns.items())
+        for index, (turn_id, answer) in enumerate(items):
+            if index == len(items) - 1 and not pending:
+                st.html('<div class="sa-anchor"></div>')
+            _render_answer(answer, animate=turn_id == fresh)
+        if pending:
+            st.html('<div class="sa-anchor"></div>')
+            with st.chat_message("user"):
+                st.markdown(pending)
+            with st.chat_message("assistant"):
+                thinking = st.empty()
+                thinking.html(THINKING)
+
+    # Com conversa, o input fica preso ao fundo do ecrã, como nas apps de chat.
+    with st.container(key="rag-composer" if empty else "rag-composer-docked"):
+        st.chat_input("A gerar a resposta…" if pending else "Pergunta sobre o estudo…",
+                      key="rag-question", max_chars=2000, disabled=not ready or bool(pending), on_submit=_queue_typed)
+        with st.container(key="rag-toolbar", horizontal=True, vertical_alignment="center"):
+            dates_now = st.session_state.get("rag-dates")
+            span = (f"{_short_date(dates_now[0])} – {_short_date(dates_now[1])}"
+                    if isinstance(dates_now, (tuple, list)) and len(dates_now) == 2 else "datas por definir")
+            with st.popover(f"{span} · {st.session_state['rag-basis']}", icon=":material/tune:"):
+                st.html('<div class="sa-pop-title">Período e dados</div>')
+                dates = st.date_input("Período (UTC)", min_value=first, max_value=last,
+                                      key="rag-dates", format="DD/MM/YYYY")
+                basis = st.selectbox("Base de jogadores", ["tratados", "observados"], key="rag-basis",
+                                     format_func=lambda b: "Estudo · tratados" if b == "tratados" else "Observados · como na app")
+                st.caption("Jogos e datas escritos na pergunta prevalecem sobre isto.")
+            state = "ok" if ready else "bad"
+            st.html(f'<div class="sa-status {state}" title="{escape(status)}"><span class="dot"></span>'
+                    f'{escape(status if not ready else "Modelo pronto")}</div>')
+            if not ready and st.button("Verificar de novo", icon=":material/refresh:", key="rag-check-model",
+                                       type="tertiary"):
+                model_status.clear()
+                st.rerun()
+            if conversation.turns and not pending and st.button("Nova conversa", icon=":material/add_comment:",
+                                                                key="rag-clear", type="tertiary"):
+                st.session_state.rag_conversation = Conversation()
+                st.session_state._rag_scroll = 0
+                st.rerun()
+
+    scope = Scope()
+    valid_dates = isinstance(dates, (tuple, list)) and len(dates) == 2
+    if valid_dates:
+        scope = replace(scope, start=dates[0].isoformat(), end=dates[1].isoformat(), basis=basis)
     else:
-        st.error(status)
-        if st.button("Voltar a verificar o modelo", key="rag-check-model"):
-            model_status.clear()
-            st.rerun()
+        st.caption("Seleciona o início e o fim do período.")
+    preferences.update({"rag-basis": basis, "rag-dates": dates})
+    can_ask = valid_dates and ready
 
-    with st.container(key="rag-controls"):
-        available = st.session_state.get("rag_page_context", {})
-        choice = st.radio("Âmbito", ["Todo o estudo", "Usar contexto da página"], horizontal=True, key="rag-scope")
-        scope = Scope(**available) if choice == "Usar contexto da página" else Scope()
-        if choice == "Usar contexto da página" and not available:
-            st.caption("Abre o assistente a partir de um jogo ou de uma categoria para adotar esse contexto.")
-        stamp = (choice, tuple(sorted((k, str(v)) for k, v in available.items())))
-        days = data.days()
-        first, last = pd.Timestamp(days[0]).date(), pd.Timestamp(days[-1]).date()
-        if st.session_state.get("_rag_scope_stamp") != stamp or "rag-dates" not in st.session_state:
-            default_dates = (pd.Timestamp(scope.start).date() if scope.start else first,
-                             pd.Timestamp(scope.end).date() if scope.end else last)
-            st.session_state["rag-dates"] = (preferences.get("rag-dates", default_dates)
-                                              if st.session_state.get("_rag_scope_stamp") == stamp else default_dates)
-            st.session_state._rag_scope_stamp = stamp
-        dates_col, basis_col = st.columns([1.5, 1])
-        dates = dates_col.date_input("Período (UTC)", min_value=first, max_value=last,
-                                     key="rag-dates", format="DD/MM/YYYY")
-        basis = basis_col.selectbox("Base de jogadores", ["tratados", "observados"], key="rag-basis",
-                                    format_func=lambda b: "Estudo · tratados" if b == "tratados" else "Observados · como na app")
-        valid_dates = isinstance(dates, (tuple, list)) and len(dates) == 2
-        if valid_dates:
-            scope = replace(scope, start=dates[0].isoformat(), end=dates[1].isoformat(), basis=basis)
+    if empty:
+        items = list(enumerate(SUGGESTIONS.items()))
+        groups = [("Perguntas de investigação", [x for x in items if x[1][0].startswith("RQ")]),
+                  ("Outras perguntas", [x for x in items if not x[1][0].startswith("RQ")])]
+        with st.container(key="rag-suggestions", horizontal=True):
+            for title, entries in groups:
+                with st.container(key=f"rag-group-{title[:5].lower()}"):
+                    st.html(f'<div class="sa-suggest-title">{title}</div>')
+                    for index, (label, text) in entries:
+                        tag = label.split(" · ")[0] if label.startswith("RQ") else None
+                        st.button(f"**{tag}** {text}" if tag else text, key=f"rag-suggestion-{index}",
+                                  disabled=not can_ask, type="tertiary", on_click=_queue, args=(text,))
+
+    else:
+        # O Streamlit só retira os elementos antigos no fim da execução: ocupa já o lugar das sugestões.
+        st.empty()
+
+    _scroll_to_latest()
+    if pending:
+        if can_ask:
+            turn_id = uuid4().hex
+            conversation.submit(turn_id, data.rag_engine(), pending, scope, config=config)
+            st.session_state._rag_fresh = turn_id
         else:
-            st.caption("Seleciona o início e o fim do intervalo.")
-        st.caption("Contexto da próxima pergunta: " + scope_label(scope))
-        st.caption("Jogos, datas e âmbito explícitos na pergunta prevalecem. Uma pergunta global usa todo o snapshot.")
-        preferences.update({"rag-scope": choice, "rag-basis": basis, "rag-dates": dates})
-
-    suggested = None
-    with st.expander("Perguntas para começar", expanded=not st.session_state.rag_conversation.turns):
-        columns = st.columns(2)
-        for index, (label, question) in enumerate(SUGGESTIONS.items()):
-            if columns[index % 2].button(label, key=f"rag-suggestion-{index}", disabled=not (valid_dates and ready)):
-                suggested = question
-    if st.session_state.rag_conversation.turns:
-        if st.button("Limpar conversa", key="rag-clear"):
-            st.session_state.rag_conversation = Conversation()
-    question = st.chat_input("Pergunta em português sobre o estudo…", key="rag-question",
-                             max_chars=2000, disabled=not (valid_dates and ready))
-    if question or suggested:
-        with st.spinner("A consultar os dados e a gerar a resposta…"):
-            st.session_state.rag_conversation.submit(uuid4().hex, data.rag_engine(), question or suggested,
-                                                      scope, config=config)
-    for answer in st.session_state.rag_conversation.turns.values():
-        _render_answer(answer)
+            thinking.empty()
+            st.toast("Não foi possível enviar: verifica o modelo e o período.", icon=":material/error:")
+        st.session_state.rag_pending = None
+        st.rerun()
