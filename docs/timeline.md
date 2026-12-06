@@ -8,11 +8,11 @@ Elementos do grupo: Francisco Pereira (@Fegue3), Daniel Cardoso (@imdtcode), Hug
 
 | Elemento | Horas | Contribuição |
 |---|---|---|
-| Francisco Pereira | 18 | 38% |
-| Daniel Cardoso | 14 | 29% |
-| Hugo Serra | 16 | 33% |
+| Francisco Pereira | 21 | 35,6% |
+| Daniel Cardoso | 21 | 35,6% |
+| Hugo Serra | 17 | 28,8% |
 
-Horas estimadas, com uso de LLM no código. Nas tarefas em conjunto, cada elemento conta a sessão inteira. Percentagens calculadas sobre o total de horas do projeto (48 horas).
+Horas estimadas, com uso de LLM no código. Nas tarefas em conjunto, cada elemento conta a sessão inteira. Percentagens calculadas sobre o total de horas do projeto (59 horas).
 
 ## 1. Ideia do projeto
 
@@ -97,3 +97,15 @@ Secções 6 (Ethical Considerations) e 7 (Data Processing) do notebook final (`s
 **Responsável:** Hugo · **Data:** 05/12/2026 · **Horas:** 5
 
 Redação e organização dos capítulos 9 (Data Visualization) e 10 (Bónus), com ajustes aos gráficos e à apresentação dos exemplos do assistente. Adaptação do corpus da RAG para consultar a análise exploratória do notebook principal e verificação dos testes dos cálculos e da interface. Integração dos dois capítulos em `steam_analytics.ipynb`. Atualização da introdução da arquitetura e das tabelas de etapas, bibliotecas e software no capítulo 4.
+
+## 15. Screen-cast: gravação do áudio
+
+**Responsáveis:** Francisco, Daniel, Hugo · **Data:** 06/12/2026 · **Horas:** 1 cada, em conjunto
+
+Gravação da narração do screen-cast (secção 11 do notebook), com uma parte do guião para cada elemento.
+
+## 16. Screen-cast: edição do vídeo
+
+**Responsável:** Francisco · **Data:** 06/12/2026 · **Horas:** 2
+
+Edição do vídeo do screen-cast com animações dos dados, gravações da app e do GitHub e a narração do grupo. Vídeo em `screencast/screencast.mp4`.
