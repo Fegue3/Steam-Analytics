@@ -14,6 +14,10 @@ descontos mudam alguma coisa.
 
 Projeto de Ciência de Dados do Mestrado em Engenharia Informática da Universidade da Beira Interior (2026/27).
 
+## Screen-cast
+
+Vídeo de apresentação do projeto: [YouTube](https://youtu.be/s9Tz0UIyhrw) · [ficheiro no repositório](screencast/screencast.mp4)
+
 ## Funcionalidades
 
 - Quatro fontes: Steam Web API, Steam Store, SteamSpy e o TOP 100 oficial da Steam
@@ -173,6 +177,7 @@ Steam-Analytics/
 ├── scripts/                preparação e verificação do LLM local
 ├── tests/                  testes offline
 ├── docs/                   documentação de cada etapa
+├── screencast/             vídeo de apresentação do projeto
 └── .github/workflows/      agendamento da recolha
 ```
 
