@@ -6,3 +6,4 @@ data/cache/
 logs/
 .clean-build-*/
 .streamlit/secrets.toml
+.ipynb_checkpoints/
